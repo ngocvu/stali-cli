@@ -47,7 +47,7 @@ describe("runDoctorFix dry-run", () => {
     const result = await runDoctorFix({
       apiKey: key,
       dryRun: true,
-      toolInputs: ["droid", "cowork"],
+      toolInputs: ["droid", "claude"],
     });
     expect(result.allOk).toBe(true);
     expect(result.items.length).toBe(2);

@@ -25,7 +25,6 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
-/** Phân tích nội dung file config để gợi ý patchStyle. */
 export async function detectPatchStyleFromFile(
   configPath: string,
   entry: Pick<PluginEntry, "protocol" | "configFile">

@@ -1,3 +1,4 @@
+import { buildManualToolGuide } from "../../constants/tools";
 import { resolveStaliUrls } from "../../utils/stali-urls";
 import { getToolById } from "../../utils/tool-utils";
 import { maskToken } from "../../utils/token";
@@ -92,27 +93,50 @@ export function buildToolConfigPreview(
         model: { name: model },
       };
     case "opencode":
+    case "kilo":
       return {
-        defaultProvider: "stali",
-        model,
+        model: `stali/${model}`,
         provider: {
           stali: {
+            npm: "@ai-sdk/openai-compatible",
             name: "Stali API",
             options: {
               baseURL: urls.openAiBaseUrl,
               apiKey: masked,
             },
+            models: { [model]: { name: model } },
           },
         },
       };
     case "cline":
-    case "roo":
-    case "kilo":
       return {
-        apiProvider: "anthropic",
-        anthropicApiKey: masked,
-        anthropicBaseUrl: urls.anthropicBaseUrl,
-        anthropicModelId: model,
+        version: 1,
+        lastUsedProvider: "anthropic",
+        providers: {
+          anthropic: {
+            settings: {
+              provider: "anthropic",
+              apiKey: masked,
+              baseUrl: urls.anthropicBaseUrl,
+              model,
+            },
+            tokenSource: "manual",
+          },
+        },
+      };
+    case "roo":
+      return {
+        providerProfiles: {
+          currentApiConfigName: "stali",
+          apiConfigs: {
+            stali: {
+              apiProvider: "anthropic",
+              apiKey: masked,
+              anthropicBaseUrl: urls.anthropicBaseUrl,
+              apiModelId: model,
+            },
+          },
+        },
       };
     case "droid":
       return {
@@ -128,12 +152,65 @@ export function buildToolConfigPreview(
       };
     case "cowork":
       return {
-        openai: {
-          baseUrl: urls.openAiBaseUrl,
-          apiKey: masked,
-          model,
+        manual: true,
+        guide: buildManualToolGuide("cowork", urls.anthropicBaseUrl),
+      };
+    case "gemini":
+      return {
+        manual: true,
+        guide: buildManualToolGuide("gemini", urls.anthropicBaseUrl),
+      };
+    case "aider":
+      return {
+        "openai-api-base": urls.openAiBaseUrl,
+        "openai-api-key": masked,
+        model: `openai/${model}`,
+      };
+    case "crush":
+      return {
+        providers: {
+          stali: {
+            name: "Stali API",
+            type: "openai-compat",
+            base_url: urls.openAiBaseUrl,
+            api_key: masked,
+            models: [{ id: model, name: model, context_window: 200000, default_max_tokens: 16384 }],
+          },
         },
-        defaultModel: model,
+        models: { large: { provider: "stali", model } },
+      };
+    case "goose":
+      return {
+        name: "custom_stali",
+        engine: "openai",
+        display_name: "Stali API",
+        base_url: `${urls.openAiBaseUrl}/chat/completions`,
+        headers: { Authorization: `Bearer ${masked}` },
+        models: [{ name: model, context_limit: 200000 }],
+        supports_streaming: true,
+        requires_auth: false,
+      };
+    case "continue":
+      return {
+        name: "Local Config",
+        version: "1.0.0",
+        schema: "v1",
+        models: [
+          { name: "Stali", provider: "openai", model, apiBase: urls.openAiBaseUrl, apiKey: masked, roles: ["chat", "edit", "apply"] },
+        ],
+      };
+    case "zed":
+      return {
+        language_models: {
+          openai_compatible: {
+            stali: {
+              api_url: urls.openAiBaseUrl,
+              available_models: [{ name: model, display_name: model, max_tokens: 200000 }],
+            },
+          },
+        },
+        agent: { default_model: { provider: "stali", model } },
+        env: { STALI_API_KEY: masked },
       };
     default:
       return {

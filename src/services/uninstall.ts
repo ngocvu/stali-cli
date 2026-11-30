@@ -11,11 +11,11 @@ import {
 import { purgeStaliFromUserPath } from "./path-purge";
 
 export interface UninstallOptions {
-  /** Giữ ~/.stali/config.json (API key) */
+
   keepConfig?: boolean;
-  /** Giữ ~/.stali/cli (source) */
+
   keepSource?: boolean;
-  /** Gỡ ~/.stali/bin khỏi User PATH (Windows) */
+
   purgePath?: boolean;
 }
 
@@ -85,7 +85,7 @@ export async function runUninstall(opts: UninstallOptions = {}): Promise<Uninsta
       await fs.rmdir(binDir).catch(() => undefined);
     }
   } catch {
-    /* bin dir may not exist */
+    
   }
 
   const isWin = process.platform === "win32";

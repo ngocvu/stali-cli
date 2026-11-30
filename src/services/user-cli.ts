@@ -2,7 +2,6 @@ import chalk from "chalk";
 import { VERSION } from "../version";
 import { STALI_DASHBOARD_KEYS_URL } from "./auth-cli";
 
-/** Hướng dẫn onboarding đầy đủ (npm pack: docs/ONBOARDING.md). */
 export const ONBOARDING_DOC_URL =
   "https://github.com/ngocvu/stali-cli/blob/main/docs/ONBOARDING.md";
 
@@ -40,6 +39,6 @@ export function deriveSetupNextCommand(result: {
     if (gw && !gw.ok) return "stali gw";
     return "stali doctor";
   }
-  // Thành công: đưa lệnh xác minh thay vì chỉ xem trạng thái.
+
   return "stali verify";
 }

@@ -9,10 +9,10 @@ import { runDoctorScan } from "./syncers";
 export interface VerifyResult {
   ok: boolean;
   keyValid: boolean;
-  /** Nơi tìm thấy key đang kiểm tra. */
+
   keySource?: string;
   modelCount: number;
-  /** Model đã cấu hình cho từng tool còn tồn tại trên API không. */
+
   toolModels: Array<{
     toolId: string;
     model: string;
@@ -22,14 +22,6 @@ export interface VerifyResult {
   error?: string;
 }
 
-/**
- * Xác minh END-TO-END: key còn sống không, và model đã ghi vào từng tool
- * có còn tồn tại trên API không.
- *
- * Vì sao cần: `doctor` chỉ kiểm tra "file có trỏ Stali không" nên vẫn báo
- * "đã cấu hình" khi key đã hết hiệu lực hoặc model đã bị NCC gỡ. Người dùng
- * chỉ phát hiện khi mở app và gặp lỗi. Hàm này gọi API thật để chắc chắn.
- */
 export async function verifyConfiguration(opts?: {
   apiKey?: string;
   baseUrl?: string;
@@ -39,8 +31,6 @@ export async function verifyConfiguration(opts?: {
   let apiKey = opts?.apiKey?.trim() || cfg?.apiKey?.trim() || "";
   let keySource = cfg?.apiKey?.trim() ? "~/.stali/config.json" : "";
 
-  // Người dùng có thể đã cấu hình qua `stali configure` mà chưa `auth login`
-  // → key nằm trong config của tool. Dò ra để vẫn xác minh được.
   if (!apiKey) {
     const found = await discoverStaliKey();
     if (found) {
@@ -62,11 +52,9 @@ export async function verifyConfiguration(opts?: {
     };
   }
 
-  // 1. Key còn sống? Gọi API thật.
   const catalog = await loadModelCatalog({ apiKey, baseUrl, force: true });
   const keyValid = catalog.models.length > 0 && !catalog.error;
 
-  // 2. Quét model đã ghi vào từng tool, đối chiếu với danh mục thật.
   const scan = await runDoctorScan({ bypassCache: true });
   const toolModels: VerifyResult["toolModels"] = [];
 
@@ -130,7 +118,6 @@ export async function verifyConfiguration(opts?: {
   };
 }
 
-/** In kết quả xác minh cho người dùng. */
 export async function runVerify(opts?: {
   json?: boolean;
   apiKey?: string;

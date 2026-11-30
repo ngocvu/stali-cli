@@ -1,28 +1,28 @@
-import path from "path";
-import os from "os";
 import { SyncerResult } from "../../types";
-import { patchCoworkJsonTool, restoreToolConfig } from "./common";
+import { buildManualToolGuide } from "../../constants/tools";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
 
-export const COWORK_CONFIG_PATH = path.join(os.homedir(), ".cowork", "settings.json");
-
 export async function patchCoworkSettings(
-  apiKey: string,
-  model = "gpt-5.6-sol",
+  _apiKey: string,
+  _model?: string,
   syncOptions?: SyncOptions
 ): Promise<SyncerResult> {
-  return patchCoworkJsonTool(
-    "cowork",
-    "Cowork",
-    COWORK_CONFIG_PATH,
-    apiKey,
-    model,
-    undefined,
-    resolveSyncUrls(syncOptions)
-  );
+  const guide = buildManualToolGuide("cowork", resolveSyncUrls(syncOptions).anthropicBaseUrl);
+  return {
+    toolId: "cowork",
+    toolName: "Cowork",
+    success: false,
+    message: guide.join("\n"),
+    error: "MANUAL_ACTION_REQUIRED",
+  };
 }
 
 export async function resetCoworkSettings(): Promise<SyncerResult> {
-  return restoreToolConfig(COWORK_CONFIG_PATH);
+  return {
+    toolId: "cowork",
+    toolName: "Cowork",
+    success: true,
+    message: "Cowork không có file cấu hình do CLI quản lý — không có gì để khôi phục.",
+  };
 }

@@ -1,7 +1,6 @@
 import chalk from "chalk";
 import { runGatewayAuto, runGatewayInstall, runGatewayPlan, runGatewayScan } from "../services/gateway-install";
 
-/** Khi không chỉ định subcommand: auto nếu đã có key, scan nếu chưa. */
 export function resolveGatewayAction(sub: string | undefined, apiKey?: string): string {
   if (sub?.trim()) return sub.trim().toLowerCase();
   return apiKey?.trim() ? "auto" : "scan";
@@ -19,6 +18,8 @@ export async function runGatewayCommand(
     includePlugins?: boolean;
     noPlugins?: boolean;
     yes?: boolean;
+    only?: string[];
+    skip?: string[];
   },
   apiKey?: string
 ): Promise<void> {
@@ -34,6 +35,8 @@ export async function runGatewayCommand(
       json: opts.json,
       all: opts.all,
       force: opts.force,
+      only: opts.only,
+      skip: opts.skip,
     });
     process.exit(0);
   }
@@ -55,6 +58,8 @@ export async function runGatewayCommand(
         includePlugins,
         json: opts.json,
         yes: opts.yes,
+        only: opts.only,
+        skip: opts.skip,
       });
       const ok = result.install ? result.install.allOk : true;
       process.exit(ok ? 0 : 1);
@@ -90,6 +95,8 @@ export async function runGatewayCommand(
       continueOnError: opts.continueOnError,
       includePlugins,
       yes: opts.yes,
+      only: opts.only,
+      skip: opts.skip,
     });
 
     if (opts.json) {

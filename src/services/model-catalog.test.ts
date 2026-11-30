@@ -55,7 +55,7 @@ describe("model-catalog", () => {
   });
 
   test("codex (openai) KHÔNG nhận model chỉ có anthropic", () => {
-    // Model mặc định của codex bị NCC gỡ → phải thay bằng model openai.
+
     const r = pickModelForTool(catalog, "codex", { preferred: "req/gpt-5.6-sol" });
     expect(r.stale).toBe("req/gpt-5.6-sol");
     expect(catalog.models.find((x) => x.id === r.model)!.supported_endpoint_types).toContain("openai");

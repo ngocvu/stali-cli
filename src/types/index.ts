@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// Pricing schemas
 export const StaliPricingTokenSchema = z.object({
   currency: z.literal("VND"),
   input_per_1m: z.number(),
@@ -18,7 +17,6 @@ export const StaliPricingSchema = z.union([
   StaliPricingRequestSchema,
 ]);
 
-// Model schema
 export const StaliModelSchema = z.object({
   id: z.string(),
   object: z.literal("model").optional(),
@@ -34,14 +32,12 @@ export const StaliModelSchema = z.object({
   pricing: StaliPricingSchema,
 });
 
-// API response schema
 export const StaliModelsResponseSchema = z.object({
   object: z.literal("list").optional(),
   data: z.array(StaliModelSchema),
   default_model: z.string().optional(),
 });
 
-// Config file schema (~/.stali/config.json)
 export const StaliConfigFileSchema = z.object({
   apiKey: z.string(),
   baseUrl: z.string().default("https://api.stali.vn/v1"),
@@ -59,7 +55,6 @@ export const StaliConfigFileSchema = z.object({
   lastUpdated: z.string().optional(),
 });
 
-// Types inferred from schemas
 export type StaliPricingToken = z.infer<typeof StaliPricingTokenSchema>;
 export type StaliPricingRequest = z.infer<typeof StaliPricingRequestSchema>;
 export type StaliPricing = z.infer<typeof StaliPricingSchema>;
@@ -67,7 +62,6 @@ export type StaliModel = z.infer<typeof StaliModelSchema>;
 export type StaliModelsResponse = z.infer<typeof StaliModelsResponseSchema>;
 export type StaliConfigFile = z.infer<typeof StaliConfigFileSchema>;
 
-// Tool Definition & Syncer Result
 export type ToolProtocol = "anthropic" | "openai" | "both";
 
 export interface ToolDefinition {

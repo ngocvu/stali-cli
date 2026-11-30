@@ -2,7 +2,6 @@ import type { Command } from "commander";
 import chalk from "chalk";
 import { VERSION } from "../version";
 
-/** Lệnh hiển thị trong `stali --help` (user-first). */
 export const USER_VISIBLE_COMMANDS = new Set([
   "setup",
   "onboard",
@@ -19,7 +18,6 @@ export const USER_VISIBLE_COMMANDS = new Set([
   "help",
 ]);
 
-/** Ẩn khỏi help mặc định — vẫn gọi được; xem `stali help advanced`. */
 export const ADVANCED_COMMANDS = new Set([
   "bench",
   "telemetry",
@@ -47,7 +45,6 @@ export function isFullHelpEnabled(): boolean {
   return process.env.STALI_HELP_FULL === "1";
 }
 
-/** Commander ẩn lệnh khỏi help qua `_hidden`, không phải property `hidden`. */
 type CommanderWithHidden = Command & { _hidden?: boolean };
 
 export function setCommandHelpHidden(cmd: Command, hidden: boolean): void {

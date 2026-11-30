@@ -65,11 +65,8 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
   const [claudeStatus, setClaudeStatus] = useState<ClaudeStatus | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // rowIndex: 0..3 (models), 4 (context), 5 (action buttons)
   const [rowIndex, setRowIndex] = useState<number>(0);
-  // colIndex: for rows 0..3: 0 = input, 1 = clear X, 2 = select model button
-  // for row 4: 0
-  // for row 5: 0..3
+
   const [colIndex, setColIndex] = useState<number>(0);
 
   useEffect(() => {
@@ -108,7 +105,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
       return;
     }
 
-    // Up / Down arrow moves between rows 0..5
     if (key.upArrow) {
       setRowIndex((prev) => {
         const next = prev > 0 ? prev - 1 : 5;
@@ -129,7 +125,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
       return;
     }
 
-    // Tab key cycles forward
     if (key.tab) {
       if (rowIndex < 4) {
         if (colIndex === 0) {
@@ -152,7 +147,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
       return;
     }
 
-    // Left / Right arrow navigation within current row
     if (rowIndex < 4) {
       if (key.rightArrow && colIndex < 2) {
         setColIndex((c) => c + 1);
@@ -189,7 +183,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
       }
     }
 
-    // Enter key handling
     if (key.return) {
       if (rowIndex < 4) {
         if (colIndex === 1) {
@@ -256,9 +249,9 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
     >
       <Box flexDirection="column" gap={1}>
         <Box flexDirection={narrow ? "column" : "row"} gap={2} alignItems="stretch" marginY={0}>
-          {/* CỘT TRÁI: Cụm Form Model & Nút mở rộng theo chiều ngang */}
+
           <Box flexDirection="column" flexGrow={1} gap={0}>
-            {/* 4 Hàng Model */}
+
             {MODEL_FIELDS.map((field, idx) => {
               const isRowActive = rowIndex === idx;
               const isInputActive = isRowActive && colIndex === 0;
@@ -268,7 +261,7 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
 
               return (
                 <Box key={field.id} alignItems="center" marginY={0}>
-                  {/* Left Label */}
+
                   <Box width={22} justifyContent="flex-start">
                     <Text bold color={isRowActive ? "yellow" : "white"}>
                       {isRowActive ? `${glyphs.pointer} ` : "  "}
@@ -277,7 +270,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
                     <Text color="gray"> →</Text>
                   </Box>
 
-                  {/* Center Input Box: Mở rộng tự nhiên */}
                   <Box
                     flexGrow={1}
                     borderStyle={getBorderStyle()}
@@ -302,7 +294,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
                       )}
                     </Box>
 
-                    {/* Clear Button ✕ */}
                     <Text
                       bold={isClearActive}
                       color={isClearActive ? "red" : val ? "gray" : "gray"}
@@ -312,7 +303,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
                     </Text>
                   </Box>
 
-                  {/* Right Action Button: Select Model */}
                   <Box
                     marginLeft={1}
                     borderStyle={getBorderStyle()}
@@ -330,14 +320,13 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
               );
             })}
 
-            {/* Hàng Context Window */}
             {(() => {
               const isRowActive = rowIndex === 4;
               const contextText = formatContextDisplay(draftConfig.context);
 
               return (
                 <Box alignItems="center" marginY={0}>
-                  {/* Left Label */}
+
                   <Box width={22} justifyContent="flex-start">
                     <Text bold color={isRowActive ? "yellow" : "white"}>
                       {isRowActive ? `${glyphs.pointer} ` : "  "}
@@ -346,7 +335,6 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
                     <Text color="gray"> →</Text>
                   </Box>
 
-                  {/* Center Select Dropdown Box */}
                   <Box
                     flexGrow={1}
                     borderStyle={getBorderStyle()}
@@ -360,13 +348,11 @@ export const ClaudeDetailMenu: React.FC<ClaudeDetailMenuProps> = ({
                     <Text color={isRowActive ? "yellow" : "gray"}> ⌄</Text>
                   </Box>
 
-                  {/* Right spacer matching Select Model button width to keep input box widths aligned */}
                   <Box width={16} marginLeft={1} />
                 </Box>
               );
             })()}
 
-            {/* CỤM 4 NÚT DÀN HÀNG NGANG */}
             <Box
               justifyContent="space-between"
               marginTop={1}

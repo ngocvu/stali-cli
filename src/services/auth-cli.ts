@@ -71,7 +71,7 @@ export async function authStatusLocal(): Promise<AuthStatusResult> {
 }
 
 export async function authStatus(options?: {
-  /** Bỏ qua gọi API validate (nhanh, dùng cho `stali info --json`). */
+
   localOnly?: boolean;
 }): Promise<AuthStatusResult> {
   if (options?.localOnly) {

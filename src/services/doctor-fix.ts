@@ -15,9 +15,9 @@ export interface DoctorFixOptions {
   baseUrl?: string;
   toolInputs?: string[];
   dryRun?: boolean;
-  /** Sửa cả tool đã OK (force re-sync) */
+
   force?: boolean;
-  /** Chỉ tool đã phát hiện trên máy (binary/config/vscode) */
+
   installedOnly?: boolean;
 }
 

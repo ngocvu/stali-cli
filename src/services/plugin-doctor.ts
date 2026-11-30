@@ -27,7 +27,7 @@ export interface PluginsDoctorOutput {
     anthropicBaseUrl: string;
     modelsEndpoint: string;
     pluginCount: number;
-    /** @deprecated Dùng `stali doctor --json` (payload thống nhất tools+plugins) */
+
     deprecated?: string;
     preferCommand?: string;
   };

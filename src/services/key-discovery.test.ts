@@ -7,11 +7,6 @@ import path from "path";
 const SVC_DIR = import.meta.dir;
 const KEY = "sk-stali-test-key-0123456789012345678901234567890";
 
-/**
- * Kiểm tra key-discovery trong HOME riêng: dò key từ config của tool khi
- * ~/.stali/config.json chưa có. Đây là tình huống thật của người dùng
- * cấu hình bằng `stali configure` mà chưa `stali auth login`.
- */
 function runDiscovery(home: string): { status: number | null; stdout: string } {
   const code = `
     const { discoverStaliKey, discoverAllStaliKeys } = await import("./key-discovery.ts");
@@ -19,9 +14,7 @@ function runDiscovery(home: string): { status: number | null; stdout: string } {
     const all = await discoverAllStaliKeys();
     console.log(JSON.stringify({ one, count: all.length }));
   `;
-  // Xoá biến môi trường liên quan để test chỉ đo phần DÒ TỪ FILE.
-  // (Máy thật có thể có ANTHROPIC_AUTH_TOKEN/OPENAI_API_KEY sẵn — đó là
-  //  đường dự phòng hợp lệ, nhưng không phải thứ test này muốn đo.)
+
   const cleanEnv: Record<string, string | undefined> = { ...process.env, HOME: home, USERPROFILE: home };
   for (const k of ["STALI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY"]) {
     delete cleanEnv[k];
@@ -74,7 +67,7 @@ describe("key-discovery", () => {
 
       const r = runDiscovery(home);
       const out = JSON.parse(r.stdout.trim());
-      // Key không đúng dạng stali → không trả về
+
       expect(out.one).toBeNull();
       expect(out.count).toBe(0);
     } finally {

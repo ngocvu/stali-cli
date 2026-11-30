@@ -57,7 +57,6 @@ function summarizeInstalledTools(discovery: ToolDiscoveryEntry[]): DoctorInstall
     }));
 }
 
-/** Dòng hiển thị app đã cài nhưng chưa gateway (human + wizard). */
 export function formatPendingGatewayLines(
   installedTools: DoctorInstalledToolSummary[],
   pendingGateway: string[]
@@ -116,7 +115,6 @@ export interface DoctorViewOptions {
   strict?: boolean;
 }
 
-/** `--strict`: fail khi còn app/plugin chưa trỏ Stali (hoặc pending gateway). */
 export function isDoctorStrictOk(
   payload: DoctorJsonOutput,
   view?: DoctorViewOptions
@@ -283,7 +281,6 @@ export function computeDoctorExitCode(
   return 0;
 }
 
-/** JSON legacy shape (plugins doctor v2/v3). */
 export function toLegacyPluginsDoctorJson(payload: DoctorJsonOutput) {
   return {
     meta: {
@@ -467,7 +464,6 @@ export function combinedDoctorHash(payload: DoctorJsonOutput): string {
   return `${toolHash}#${pluginHash}`;
 }
 
-/** Hash theo phạm vi watch (--tools-only / --plugins-only). */
 export function scopedDoctorHash(
   payload: DoctorJsonOutput,
   view?: DoctorViewOptions
@@ -500,7 +496,6 @@ export function scopedNotifySummary(payload: DoctorJsonOutput, view?: DoctorView
   return `${configured}/${payload.tools.length} tools, ${pConfigured}/${payload.plugins.length} plugins`;
 }
 
-/** Số tool/plugin đã trỏ Stali (theo scope). */
 export function configuredScore(
   payload: DoctorJsonOutput,
   view?: DoctorViewOptions
@@ -523,7 +518,6 @@ function scopeLabel(view?: DoctorViewOptions): string {
   return "full";
 }
 
-/** Prometheus text exposition (doctor metrics). */
 export function formatDoctorPrometheus(
   payload: DoctorJsonOutput,
   view?: DoctorViewOptions

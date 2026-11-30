@@ -32,7 +32,7 @@ describe("command-docs", () => {
   });
 
   test("không quảng cáo lệnh không tồn tại", () => {
-    // `models` từng nằm trong danh mục nhưng KHÔNG được đăng ký → gõ vào là mở wizard.
+
     expect(allCommandNames()).not.toContain("models");
   });
 
@@ -41,7 +41,7 @@ describe("command-docs", () => {
     expect(help).toContain("setup");
     expect(help).toContain("doctor");
     expect(help).toContain("stali help advanced");
-    // lệnh nâng cao không xuất hiện ở bản gọn
+
     expect(help).not.toContain("stali completion install");
   });
 
@@ -71,8 +71,7 @@ describe("suggestCommands", () => {
   });
 
   test("không tự gợi ý lại chính từ đã gõ", () => {
-    // Nếu lệnh không tồn tại, KHÔNG được trả về chính nó (bug `stali models`
-    // từng in "Có phải bạn muốn: models ?").
+
     for (const input of ["models", "foo", "zzz"]) {
       expect(suggestCommands(input)).not.toContain(input);
     }

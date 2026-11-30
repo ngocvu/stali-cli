@@ -7,7 +7,6 @@ import path from "path";
 const SYNCER_DIR = import.meta.dir;
 const TEST_KEY = "sk-stali-test-key-0123456789012345678901234567890";
 
-/** Chạy syncTool trong HOME riêng, trả về stdout/stderr/status. */
 function runSyncInHome(home: string, toolId: string, model = "") {
   const code = `
     const { syncTool } = await import("./index.ts");
@@ -18,7 +17,7 @@ function runSyncInHome(home: string, toolId: string, model = "") {
     cwd: SYNCER_DIR,
     encoding: "utf8",
     timeout: 15000,
-    env: { ...process.env, HOME: home, USERPROFILE: home },
+    env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: "", CLAUDE_CONFIG_DIR: "", OPENCLAW_CONFIG_PATH: "" },
   });
 }
 
@@ -80,7 +79,6 @@ describe("syncer an toàn với file cấu hình của người dùng", () => {
       expect(result.success).toBe(false);
       expect(String(result.error)).toMatch(/hỏng|parse/i);
 
-      // File phải còn NGUYÊN XI, không bị ghi đè
       expect(await fs.readFile(settingsPath, "utf8")).toBe(broken);
     } finally {
       await fs.rm(home, { recursive: true, force: true });
@@ -92,7 +90,7 @@ describe("syncer an toàn với file cấu hình của người dùng", () => {
     try {
       const dir = path.join(home, ".openclaw");
       await fs.mkdir(dir, { recursive: true });
-      // Đường dẫn THẬT OpenClaw đọc là openclaw.json (không phải config.json).
+
       const cfg = path.join(dir, "openclaw.json");
       const broken = `{"models": {`;
       await fs.writeFile(cfg, broken, "utf8");
@@ -163,14 +161,15 @@ describe("syncer an toàn với file cấu hình của người dùng", () => {
   test("opencode: giữ provider khác của người dùng", async () => {
     const home = await tmpHome("opencode");
     try {
-      // OpenCode đọc theo XDG → ~/.config/opencode/config.json (không phải ~/.opencode)
+
       const dir = path.join(home, ".config", "opencode");
       await fs.mkdir(dir, { recursive: true });
-      const cfg = path.join(dir, "config.json");
+      const cfg = path.join(dir, "opencode.json");
       await fs.writeFile(
         cfg,
         JSON.stringify(
           {
+            defaultProvider: "stali",
             provider: { anthropic: { options: { apiKey: "key-cua-toi" } } },
             theme: "dark",
           },
@@ -188,6 +187,8 @@ describe("syncer an toàn với file cấu hình của người dùng", () => {
       expect(out.provider.stali.options.baseURL).toContain("api.stali.vn");
       expect(out.provider.anthropic.options.apiKey).toBe("key-cua-toi");
       expect(out.theme).toBe("dark");
+      expect(out.model).toBe("stali/gpt-5.6-sol");
+      expect(out.defaultProvider).toBeUndefined();
     } finally {
       await fs.rm(home, { recursive: true, force: true });
     }
@@ -206,7 +207,7 @@ describe("syncer an toàn với file cấu hình của người dùng", () => {
       for (let i = 0; i < runs; i++) {
         const r = runSyncInHome(home, "openclaw");
         expect(JSON.parse(r.stdout.trim()).success).toBe(true);
-        // timestamp chỉ có độ phân giải 1 giây → đảm bảo tên file khác nhau
+
         await new Promise((res) => setTimeout(res, 1100));
       }
 

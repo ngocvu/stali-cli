@@ -1,4 +1,4 @@
-import { SUPPORTED_TOOLS } from "../constants/tools";
+import { MANUAL_TOOL_IDS, SUPPORTED_TOOLS, buildManualToolGuide } from "../constants/tools";
 import { validateApiKeyAndFetchModels, type ValidateResult } from "./api";
 import { syncTool } from "./syncers";
 import { buildToolConfigPreview } from "./syncers/preview";
@@ -6,6 +6,7 @@ import { getToolById, resolveToolDefaultModel, resolveToolId } from "../utils/to
 import { pickModelForTool } from "./model-catalog";
 import type { SyncerResult } from "../types";
 import { validateTokenFormat } from "../utils/token";
+import { resolveStaliUrls } from "../utils/stali-urls";
 
 export interface ConfigureBatchOptions {
   apiKey: string;
@@ -14,15 +15,15 @@ export interface ConfigureBatchOptions {
   toolInputs?: string[];
   dryRun?: boolean;
   continueOnError?: boolean;
-  /** Bỏ qua claude/codex (cần wizard nâng cao) */
+
   skipAdvanced?: boolean;
-  /** Đồng bộ thêm plugin từ ~/.stali/plugins.json */
+
   includePlugins?: boolean;
-  /** Chỉ các tool đã phát hiện trên máy (qua tool-discovery) */
+
   installedOnly?: boolean;
-  /** Đã validate key ở bước auth — bỏ GET /v1/models lần 2 (setup nhanh hơn). */
+
   prefetchedValidation?: ValidateResult;
-  /** Cấu hình nhiều tool song song (mặc định khi continueOnError). */
+
   parallel?: boolean;
 }
 
@@ -49,6 +50,7 @@ export function resolveBatchToolIds(
   }
 
   let ids = SUPPORTED_TOOLS.map((t) => t.id).filter((id) => {
+    if (MANUAL_TOOL_IDS.has(id)) return false;
     if (skipAdvanced && (id === "claude" || id === "codex")) return false;
     return true;
   });
@@ -101,9 +103,6 @@ async function configureOneTool(
 ): Promise<ConfigureBatchItem> {
   const tool = getToolById(toolId)!;
 
-  // Chọn model từ DANH MỤC THẬT của API, để không ghim model đã bị NCC gỡ.
-  // `opts.model` được ưu tiên, nhưng nếu model đó không còn tồn tại thì
-  // pickModelForTool tự thay bằng model hợp lệ và ghi rõ lý do.
   let resolvedModel: string;
   let modelNote: string | undefined;
   if (models && models.length > 0) {
@@ -116,6 +115,17 @@ async function configureOneTool(
     if (picked.stale) modelNote = picked.reason;
   } else {
     resolvedModel = opts.model || resolveToolDefaultModel(toolId, apiDefault, models) || tool.defaultModel;
+  }
+
+  if (MANUAL_TOOL_IDS.has(toolId)) {
+    const guide = buildManualToolGuide(toolId, resolveStaliUrls(opts.baseUrl).anthropicBaseUrl);
+    return {
+      toolId,
+      toolName: tool.name,
+      success: false,
+      message: guide.join("\n"),
+      error: "MANUAL_ACTION_REQUIRED",
+    };
   }
 
   if (opts.dryRun) {

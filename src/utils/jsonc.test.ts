@@ -99,7 +99,7 @@ describe("patchJsoncFile", () => {
   });
 
   test("KHÔNG ghi đè file hỏng (trả false, file giữ nguyên)", async () => {
-    const broken = `{ "env": { "ANTHROPIC_BASE_URL": "https://x" `; // thiếu ngoặc
+    const broken = `{ "env": { "ANTHROPIC_BASE_URL": "https://x" `;
     const file = await tmpFile("broken.json", broken);
 
     const ok = await patchJsoncFile(file, {

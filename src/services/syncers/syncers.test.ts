@@ -13,22 +13,16 @@ const TOOL_CHECKS: Array<{
   needles: string[];
   model: string;
 }> = [
-  // Đường dẫn dưới đây là đường dẫn ĐÚNG theo `resolveToolConfigPath`
-  // (services/syncers/paths.ts), không phải đường dẫn cũ mà bản trước hardcode:
-  //  - deepseek-tui -> `.config/deepseek-cli-nodejs/config.json` (JSON, không TOML)
-  //  - opencode     -> `.config/opencode/config.json` (XDG, không ~/.opencode)
-  //  - cline/roo/kilo -> `.config/Code/User/globalStorage/<publisher>.<name>/...`
-  //    (extension VS Code; môi trường test không có IDE nào nên chọn VS Code mặc định)
+
   { toolId: "openclaw", relPath: ".openclaw/openclaw.json", needles: ["api.stali.vn", "models", "providers", "agents"], model: "" },
-  { toolId: "deepseek-tui", relPath: ".config/deepseek-cli-nodejs/config.json", needles: ["api.stali.vn"], model: "deepseek-v4-flash" },
+  { toolId: "deepseek-tui", relPath: ".deepseek/config.toml", needles: ["api.stali.vn", "providers.openai", "default_text_model"], model: "deepseek-v4-flash" },
   { toolId: "qwen", relPath: ".qwen/settings.json", needles: ["api.stali.vn"], model: "stali/qwen3-codex" },
-  { toolId: "opencode", relPath: ".config/opencode/config.json", needles: ["stali"], model: "gpt-5.6-sol" },
-  { toolId: "kilo", relPath: ".config/Code/User/globalStorage/kilocode.kilo-code/kilo_settings.json", needles: ["api.stali.vn"], model: "" },
+  { toolId: "opencode", relPath: ".config/opencode/opencode.json", needles: ["stali/gpt-5.6-sol", "openai-compatible", "api.stali.vn/v1"], model: "gpt-5.6-sol" },
+  { toolId: "kilo", relPath: ".config/kilo/kilo.json", needles: ["stali/claude-fable-5", "openai-compatible", "api.stali.vn/v1"], model: "" },
   { toolId: "droid", relPath: ".factory/settings.json", needles: ["api.stali.vn", "customModels", "generic-chat-completion-api"], model: "" },
-  { toolId: "cline", relPath: ".config/Code/User/globalStorage/saoudrizwan.claude-dev/cline_settings.json", needles: ["api.stali.vn"], model: "" },
-  { toolId: "roo", relPath: ".config/Code/User/globalStorage/rooveterinaryinc.roo-cline/roo_settings.json", needles: ["api.stali.vn"], model: "" },
+  { toolId: "cline", relPath: ".cline/data/settings/providers.json", needles: ["api.stali.vn", "lastUsedProvider", "\"anthropic\""], model: "" },
+  { toolId: "roo", relPath: ".roo/stali-roo-settings.json", needles: ["anthropicBaseUrl", "providerProfiles", "apiConfigs"], model: "" },
   { toolId: "grok-build", relPath: ".grok/config.toml", needles: ["api.stali.vn", "model_providers", "api_base_url", "api_backend"], model: "grok-4.6" },
-  { toolId: "cowork", relPath: ".cowork/settings.json", needles: ["api.stali.vn"], model: "gpt-5.6-sol" },
   { toolId: "jcode", relPath: ".jcode/config.toml", needles: ["api.stali.vn", "providers", "openai-compatible", "base_url"], model: "" },
   { toolId: "claude", relPath: ".claude/settings.json", needles: ["api.stali.vn"], model: "" },
   { toolId: "codex", relPath: ".codex/config.toml", needles: ["stali"], model: "req/gpt-5.6-sol" },
@@ -47,7 +41,7 @@ function runSyncInHome(home: string, toolId: string, model: string) {
     cwd: SYNCER_DIR,
     encoding: "utf8",
     timeout: 15000,
-    env: { ...process.env, HOME: home, USERPROFILE: home },
+    env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: "", CLAUDE_CONFIG_DIR: "", OPENCLAW_CONFIG_PATH: "" },
   });
 }
 
@@ -83,7 +77,7 @@ describe("getToolSyncStatus after patch", () => {
       const r = spawnSync("bun", ["-e", code], {
         cwd: SYNCER_DIR,
         encoding: "utf8",
-        env: { ...process.env, HOME: tmpHome, USERPROFILE: tmpHome },
+        env: { ...process.env, HOME: tmpHome, USERPROFILE: tmpHome, CODEX_HOME: "", CLAUDE_CONFIG_DIR: "", OPENCLAW_CONFIG_PATH: "" },
       });
       expect(r.status).toBe(0);
       const status = JSON.parse(r.stdout.trim());
@@ -113,17 +107,17 @@ describe("đường dẫn ghi khớp bộ dò paths.ts", () => {
         cwd: SYNCER_DIR,
         encoding: "utf8",
         timeout: 20000,
-        env: { ...process.env, HOME: tmpHome, USERPROFILE: tmpHome },
+        env: { ...process.env, HOME: tmpHome, USERPROFILE: tmpHome, CODEX_HOME: "", CLAUDE_CONFIG_DIR: "", OPENCLAW_CONFIG_PATH: "" },
       });
       expect(r.status).toBe(0);
       const out = JSON.parse(r.stdout.trim());
       for (const [id, v] of Object.entries<any>(out)) {
         expect(v.actual).toBe(v.expected);
-        // TUYỆT ĐỐI không ghi vào đường dẫn cũ/sai
+
         expect(v.actual).not.toMatch(/\/\.vscode\/(cline|roo)_settings\.json$/);
-        expect(v.actual).not.toMatch(/\/\.deepseek\/config\.toml$/);
         expect(v.actual).not.toMatch(/\/\.opencode\/config\.json$/);
-        // Các đường dẫn cũ đã kiểm chứng là SAI — không bao giờ ghi vào
+        expect(v.actual).not.toMatch(/\/\.kilo\/config\.json$/);
+
         expect(v.actual).not.toMatch(/\/\.openclaw\/config\.json$/);
         expect(v.actual).not.toMatch(/\/\.droid\/config\.json$/);
       }

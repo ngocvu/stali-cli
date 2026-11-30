@@ -1,7 +1,6 @@
 import { SUPPORTED_TOOLS } from "../constants/tools";
 import { ToolDefinition } from "../types";
 
-/** Alias từ connect-catalog / docs → registry id */
 const TOOL_ALIASES: Record<string, string> = {
   "claude-code": "claude",
   "claude_code": "claude",
@@ -24,6 +23,14 @@ const TOOL_ALIASES: Record<string, string> = {
   grok: "grok-build",
   cowork: "cowork",
   jcode: "jcode",
+  "gemini-cli": "gemini",
+  "aider-chat": "aider",
+  "continue-dev": "continue",
+  continuedev: "continue",
+  cn: "continue",
+  "zed-editor": "zed",
+  zeditor: "zed",
+  "block-goose": "goose",
 };
 
 export function resolveToolId(input: string): string {
@@ -48,7 +55,6 @@ export function isOpenAiTool(toolId: string): boolean {
   return tool?.protocol === "openai";
 }
 
-/** Model shortcuts gợi ý theo giao thức */
 export function getProtocolModelShortcuts(toolId: string): string[] {
   if (isAnthropicTool(toolId)) {
     return ["claude-fable-5", "claude-sonnet-5", "claude-opus-5"];

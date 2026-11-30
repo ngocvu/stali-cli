@@ -1,6 +1,5 @@
 import { loadPlugins } from "../services/plugins";
 
-/** Quyết định sync plugin: explicit flag hoặc mặc định khi plugins.json có entry. */
 export function resolveIncludePlugins(
   opts: { includePlugins?: boolean; noPlugins?: boolean },
   pluginCount: number

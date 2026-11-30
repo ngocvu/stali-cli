@@ -59,7 +59,7 @@ export interface CliInfoSnapshot {
   };
   npm?: VersionCheckResult;
   gateway: CliGatewaySummary;
-  /** Top-level alias (JSON v2) — trùng gateway.pendingGateway */
+
   pendingGateway: string[];
   pendingGatewayCount: number;
   schemaVersion: 2;
@@ -67,27 +67,27 @@ export interface CliInfoSnapshot {
     enabled: boolean;
     queueDepth: number;
   };
-  /** Gợi ý bước tiếp theo cho user (không phải admin). */
+
   setup?: {
     ready: boolean;
     authOk: boolean;
     gatewayPending: number;
     nextCommand: string;
   };
-  /** true khi không validate auth / npm (stali info --json mặc định) */
+
   offline?: boolean;
 }
 
 export interface GatherCliInfoOptions {
-  /** Không gọi mạng (auth validate, npm latest). Mặc định true khi `--json`. */
+
   offline?: boolean;
-  /** Kiểm tra API key qua mạng (chậm). */
+
   validateAuth?: boolean;
-  /** Lấy phiên bản npm mới nhất. */
+
   checkNpm?: boolean;
-  /** Bỏ qua scan chi tiết plugin (chỉ đếm). */
+
   skipPluginScan?: boolean;
-  /** Bỏ spawn `bun --version`. */
+
   skipBunVersion?: boolean;
 }
 

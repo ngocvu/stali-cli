@@ -23,7 +23,7 @@ import { getToolById, resolveToolId } from "../utils/tool-utils";
 import { VERSION } from "../version";
 import { setLocale, resolveLocale, t } from "../i18n";
 import { loadPlugins, writePluginsExample, getPluginsPath } from "../services/plugins";
-import { resolveApiKey } from "./context";
+import { resolveApiKey, resolveApiKeyOrDiscover } from "./context";
 import { runBackupsList } from "./backups";
 import { runPaths, runToolsList } from "./paths-cmd";
 import { resolveIncludePluginsFromHome } from "../utils/include-plugins";
@@ -48,6 +48,39 @@ async function runPluginsList(opts: { init?: boolean }) {
   }
   console.log(chalk.gray("\nĐồng bộ config plugin: stali plugins sync\n"));
   process.exit(0);
+}
+
+interface SetupCliOptions {
+  key?: string;
+  includePlugins?: boolean;
+  noPlugins?: boolean;
+  allApps?: boolean;
+  skipConfigure?: boolean;
+  json?: boolean;
+  dryRun?: boolean;
+  yes?: boolean;
+  force?: boolean;
+  only?: string[];
+  skip?: string[];
+}
+
+function setupCommandArgs(opts: SetupCliOptions) {
+  return {
+    skipConfigure: opts.skipConfigure,
+    includePlugins: opts.includePlugins,
+    noPlugins: opts.noPlugins,
+    allApps: opts.allApps,
+    json: opts.json,
+    dryRun: opts.dryRun,
+    yes: opts.yes,
+    force: opts.force,
+    only: opts.only,
+    skip: opts.skip,
+  };
+}
+
+function parseToolList(value: string): string[] {
+  return value.split(",").map((v) => v.trim()).filter(Boolean);
 }
 
 export function registerCommands(program: Command): void {
@@ -76,15 +109,14 @@ export function registerCommands(program: Command): void {
         const { recordCliTelemetry } = await import("../services/telemetry");
         recordCliTelemetry(name);
       } catch {
-        /* ignore */
+        
       }
     });
 
-  // Cho phép tham số thừa để tự xử lý lệnh gõ sai (thay vì commander báo lỗi khô khan).
   program.allowExcessArguments(true);
 
   program.action(async (options: { reset?: boolean; logout?: boolean; models?: boolean; key?: string }) => {
-    // Lệnh không tồn tại → gợi ý lệnh gần đúng.
+
     const unknown = (program.args || []).filter((a) => typeof a === "string" && !a.startsWith("-"));
     if (unknown.length > 0 && !options.reset && !options.logout && !options.models) {
       const { suggestCommands } = await import("../constants/command-docs");
@@ -188,31 +220,21 @@ export function registerCommands(program: Command): void {
     .option("--all-apps", "Cài gateway cả 13 tool (không chỉ app đang dùng)")
     .option("--skip-configure", "Chỉ lưu API key")
     .option("--json", "JSON output (CI/script)")
-    .action(async (opts: {
-      key?: string;
-      includePlugins?: boolean;
-      noPlugins?: boolean;
-      allApps?: boolean;
-      skipConfigure?: boolean;
-      json?: boolean;
-    }) => {
+    .option("--dry-run", "Quét và xem trước, không ghi file nào")
+    .option("-y, --yes", "Không in bảng quét trước khi nối (CI/script)")
+    .option("--force", "Nối lại cả tool đã trỏ Stali (đổi key)")
+    .option("--only <tools>", "Chỉ nối các tool này (phân tách bằng dấu phẩy)", parseToolList)
+    .option("--skip <tools>", "Bỏ qua các tool này (phân tách bằng dấu phẩy)", parseToolList)
+    .action(async (opts: SetupCliOptions) => {
       const globals = program.opts<{ key?: string }>();
-      const apiKey = opts.key || globals.key;
+      const apiKey = await resolveApiKeyOrDiscover(opts.key || globals.key);
       if (!apiKey?.trim()) {
         console.error(chalk.red(`❌ ${t("missing_key")}`));
         console.log(chalk.cyan(`\nVí dụ: stali setup -k sk-stali-...\n${STALI_DASHBOARD_KEYS_URL}\n`));
         process.exit(1);
       }
       const { runSetupCommand } = await import("../services/setup-cli");
-      process.exit(
-        await runSetupCommand(apiKey, {
-          skipConfigure: opts.skipConfigure,
-          includePlugins: opts.includePlugins,
-          noPlugins: opts.noPlugins,
-          allApps: opts.allApps,
-          json: opts.json,
-        })
-      );
+      process.exit(await runSetupCommand(apiKey, setupCommandArgs(opts)));
     });
 
   const onboardOpts = {
@@ -222,6 +244,9 @@ export function registerCommands(program: Command): void {
     allApps: { flags: "--all-apps", description: "Cài gateway cả 13 tool" },
     skipConfigure: { flags: "--skip-configure", description: "Chỉ lưu API key" },
     json: { flags: "--json", description: "JSON output (CI/script)" },
+    dryRun: { flags: "--dry-run", description: "Quét và xem trước, không ghi file nào" },
+    yes: { flags: "-y, --yes", description: "Không in bảng quét trước khi nối (CI/script)" },
+    force: { flags: "--force", description: "Nối lại cả tool đã trỏ Stali (đổi key)" },
   };
 
   program
@@ -233,16 +258,14 @@ export function registerCommands(program: Command): void {
     .option(onboardOpts.allApps.flags, onboardOpts.allApps.description)
     .option(onboardOpts.skipConfigure.flags, onboardOpts.skipConfigure.description)
     .option(onboardOpts.json.flags, onboardOpts.json.description)
-    .action(async (opts: {
-      key?: string;
-      includePlugins?: boolean;
-      noPlugins?: boolean;
-      allApps?: boolean;
-      skipConfigure?: boolean;
-      json?: boolean;
-    }) => {
+    .option(onboardOpts.dryRun.flags, onboardOpts.dryRun.description)
+    .option(onboardOpts.yes.flags, onboardOpts.yes.description)
+    .option(onboardOpts.force.flags, onboardOpts.force.description)
+    .option("--only <tools>", "Chỉ nối các tool này (phân tách bằng dấu phẩy)", parseToolList)
+    .option("--skip <tools>", "Bỏ qua các tool này (phân tách bằng dấu phẩy)", parseToolList)
+    .action(async (opts: SetupCliOptions) => {
       const globals = program.opts<{ key?: string }>();
-      const apiKey = opts.key || globals.key;
+      const apiKey = await resolveApiKeyOrDiscover(opts.key || globals.key);
       if (!apiKey?.trim()) {
         console.error(chalk.red(`❌ ${t("missing_key")}`));
         console.log(chalk.cyan(`\nVí dụ: stali onboard -k sk-stali-...\n${STALI_DASHBOARD_KEYS_URL}\n`));
@@ -250,14 +273,7 @@ export function registerCommands(program: Command): void {
       }
       const { runSetupCommand } = await import("../services/setup-cli");
       process.exit(
-        await runSetupCommand(apiKey, {
-          skipConfigure: opts.skipConfigure,
-          includePlugins: opts.includePlugins,
-          noPlugins: opts.noPlugins,
-          allApps: opts.allApps,
-          json: opts.json,
-          title: "⚡ STALI ONBOARD",
-        })
+        await runSetupCommand(apiKey, { ...setupCommandArgs(opts), title: "⚡ STALI ONBOARD" })
       );
     });
 
@@ -298,12 +314,25 @@ export function registerCommands(program: Command): void {
 
   program
     .command("scan")
-    .description("Quét app AI đang dùng trên máy (binary, config, VS Code, process)")
+    .description("Quét app AI đang dùng; kèm -k/--yes để nối luôn tất cả vào Stali")
     .option("--json", "JSON output")
-    .action(async (opts: { json?: boolean }) => {
-      const { runGatewayScan } = await import("../services/gateway-install");
-      await runGatewayScan({ json: opts.json });
-      process.exit(0);
+    .option("-k, --key <token>", "Stali API key — có key thì quét xong nối luôn")
+    .option("-y, --yes", "Nối luôn bằng key đã lưu/tự tìm, không in bảng trước khi nối")
+    .option("--dry-run", "Quét và xem trước phần sẽ nối, không ghi file nào")
+    .option("--force", "Nối lại cả tool đã trỏ Stali (đổi key)")
+    .option("--only <tools>", "Chỉ xét các tool này (phân tách bằng dấu phẩy)", parseToolList)
+    .option("--skip <tools>", "Bỏ qua các tool này (phân tách bằng dấu phẩy)", parseToolList)
+    .action(async (opts: SetupCliOptions) => {
+      const globals = program.opts<{ key?: string }>();
+      const wantsConnect = Boolean(opts.key || globals.key || opts.yes || opts.dryRun || opts.force);
+      if (!wantsConnect) {
+        const { runGatewayScan } = await import("../services/gateway-install");
+        await runGatewayScan({ json: opts.json });
+        process.exit(0);
+      }
+      const apiKey = await resolveApiKeyOrDiscover(opts.key || globals.key);
+      const { runGatewayCommand } = await import("./gateway-cmd");
+      await runGatewayCommand("auto", { ...opts, continueOnError: true }, apiKey);
     });
 
   program
@@ -953,8 +982,12 @@ export function registerCommands(program: Command): void {
     .option("--continue-on-error", "Tiếp tục khi một tool lỗi")
     .option("--include-plugins", "Đồng bộ plugin khi install")
     .option("--no-plugins", "Bỏ qua plugin khi install")
-    .option("-y, --yes", "Không in banner kế hoạch — chạy ngay (CI/script)")
+    .option("-y, --yes", "Không in bảng quét trước khi nối (CI/script)")
+    .option("--only <tools>", "Chỉ nối các tool này (phân tách bằng dấu phẩy)", parseToolList)
+    .option("--skip <tools>", "Bỏ qua các tool này (phân tách bằng dấu phẩy)", parseToolList)
     .action(async (action: string | undefined, opts: {
+      only?: string[];
+      skip?: string[];
       json?: boolean;
       dryRun?: boolean;
       all?: boolean;
@@ -966,7 +999,7 @@ export function registerCommands(program: Command): void {
       yes?: boolean;
     }) => {
       const globals = program.opts<{ key?: string }>();
-      const apiKey = await resolveApiKey(globals.key);
+      const apiKey = await resolveApiKeyOrDiscover(globals.key);
       const { runGatewayCommand } = await import("./gateway-cmd");
       await runGatewayCommand(action, opts, apiKey);
     });
@@ -1520,8 +1553,7 @@ export function registerCommands(program: Command): void {
     .description("Hướng dẫn user; `stali help advanced` = toàn bộ lệnh")
     .argument("[topic]", "advanced | all")
     .action(async (topic?: string) => {
-      // In từ danh mục OFFLINE (src/constants/command-docs.ts) — tức thì,
-      // không phụ thuộc mạng như bản cũ (tải docs rồi mới in).
+
       const { renderCommandHelp } = await import("../constants/command-docs");
       const advanced = topic === "advanced" || topic === "all";
       if (advanced) process.env.STALI_HELP_FULL = "1";

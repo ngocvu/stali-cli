@@ -56,6 +56,11 @@ export async function runSetupCommand(
     noPlugins?: boolean;
     allApps?: boolean;
     json?: boolean;
+    dryRun?: boolean;
+    yes?: boolean;
+    force?: boolean;
+    only?: string[];
+    skip?: string[];
     title?: string;
     done?: string;
   }
@@ -67,6 +72,12 @@ export async function runSetupCommand(
     includePlugins: opts.includePlugins,
     noPlugins: opts.noPlugins,
     installedOnly: !opts.allApps,
+    dryRun: opts.dryRun,
+    yes: opts.yes,
+    force: opts.force,
+    only: opts.only,
+    skip: opts.skip,
+    silent: opts.json,
   } satisfies InitOptions);
   if (opts.json) {
     console.log(JSON.stringify(formatSetupJson(result), null, 2));

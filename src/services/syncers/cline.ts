@@ -1,19 +1,14 @@
 import path from "path";
-import os from "os";
 import { SyncerResult } from "../../types";
-import { patchVsCodeAgentJsonTool, restoreToolConfig } from "./common";
-import { resolveToolConfigPath } from "./paths";
+import { restoreToolConfig, CorruptConfigError } from "./common";
+import { resolveToolConfigPath, clineDataDir } from "./paths";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
+import { patchJsoncFile, readJsonFileDetailed } from "../../utils/file";
+import { createTimestampBackup } from "../../utils/backup";
 
-/** Đường dẫn cũ (SAI) — Cline là extension VS Code, không đọc ~/.vscode. */
-export const CLINE_CONFIG_PATH = path.join(os.homedir(), ".vscode", "cline_settings.json");
+export const CLINE_CONFIG_PATH = path.join(clineDataDir(), "settings", "providers.json");
 
-/**
- * Cline là extension VS Code: dữ liệu nằm trong
- * `<IDE>/User/globalStorage/saoudrizwan.claude-dev/cline_settings.json`.
- * `resolveToolConfigPath` tự chọn IDE đã cài (VS Code / Cursor / Windsurf…).
- */
 async function clinePath(): Promise<string> {
   const info = await resolveToolConfigPath("cline");
   return info?.chosen ?? CLINE_CONFIG_PATH;
@@ -25,15 +20,54 @@ export async function patchClineSettings(
   syncOptions?: SyncOptions
 ): Promise<SyncerResult> {
   const configPath = await clinePath();
-  return patchVsCodeAgentJsonTool(
-    "cline",
-    "Cline (VS Code)",
-    configPath,
-    apiKey,
-    model,
-    undefined,
-    resolveSyncUrls(syncOptions)
-  );
+  try {
+    const urls = resolveSyncUrls(syncOptions);
+    const backupPath = await createTimestampBackup(configPath);
+    const read = await readJsonFileDetailed<Record<string, any>>(configPath);
+    if (read.corrupt) throw new CorruptConfigError(configPath);
+    const data = read.data ?? {};
+    const entry = data.providers?.anthropic ?? {};
+    const settings: Record<string, unknown> = {
+      ...(entry.settings ?? {}),
+      provider: "anthropic",
+      apiKey: apiKey.trim(),
+      baseUrl: urls.anthropicBaseUrl,
+    };
+    if (model) settings.model = model;
+    const set: Array<{ path: (string | number)[]; value: unknown }> = [
+      {
+        path: ["providers", "anthropic"],
+        value: {
+          ...entry,
+          settings,
+          updatedAt: new Date().toISOString(),
+          tokenSource: "manual",
+        },
+      },
+      { path: ["lastUsedProvider"], value: "anthropic" },
+    ];
+    if (data.version !== 1) set.unshift({ path: ["version"], value: 1 });
+    if (!data.modes) set.push({ path: ["modes"], value: {} });
+    const ok = await patchJsoncFile(configPath, { set });
+    if (!ok) throw new CorruptConfigError(configPath);
+    return {
+      toolId: "cline",
+      toolName: "Cline (VS Code)",
+      success: true,
+      message: "Cấu hình Cline (VS Code) thành công!",
+      configPath,
+      backupPath: backupPath || undefined,
+    };
+  } catch (e: any) {
+    return {
+      toolId: "cline",
+      toolName: "Cline (VS Code)",
+      success: false,
+      message: "Lỗi cấu hình Cline (VS Code)",
+      configPath,
+      error: e?.message || String(e),
+    };
+  }
 }
 
 export async function resetClineSettings(): Promise<SyncerResult> {

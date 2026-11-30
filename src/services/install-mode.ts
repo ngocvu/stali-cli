@@ -33,7 +33,6 @@ export function resolveStandaloneAssetName(
   return `stali-standalone-${os}-${cpu}`;
 }
 
-/** Chọn asset standalone phù hợp platform (fallback tên legacy). */
 export function pickStandaloneAsset(
   assets: GithubReleaseAsset[],
   platform: NodeJS.Platform = process.platform,
@@ -101,7 +100,6 @@ async function pathExists(p: string): Promise<boolean> {
   }
 }
 
-/** Phát hiện cách cài hiện tại (standalone / git / source / npm-global). */
 export async function detectInstallMode(): Promise<InstallModeInfo> {
   const marker = await readInstallModeMarker();
   if (marker?.mode) {

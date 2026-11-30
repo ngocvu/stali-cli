@@ -7,7 +7,6 @@ export interface PathPurgeResult {
   platform: string;
 }
 
-/** Gỡ ~/.stali/bin khỏi User PATH (Windows) hoặc hướng dẫn thủ công (Unix). */
 export function purgeStaliFromUserPath(): PathPurgeResult {
   const binDir = getStaliBinDir();
   const platform = process.platform;

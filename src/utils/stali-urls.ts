@@ -16,10 +16,6 @@ const DEFAULT_URLS: StaliResolvedUrls = {
   modelsEndpoint: STALI_MODELS_ENDPOINT,
 };
 
-/**
- * Derive OpenAI-compatible (/v1) and Anthropic base URLs from ~/.stali/config.json baseUrl.
- * Accepts either https://host or https://host/v1.
- */
 export function resolveStaliUrls(baseUrl?: string): StaliResolvedUrls {
   const trimmed = baseUrl?.trim();
   if (!trimmed) {

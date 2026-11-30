@@ -8,11 +8,24 @@ import { loadStaliConfig } from "../config";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
 
-export const CLAUDE_SETTINGS_PATH = path.join(
-  os.homedir(),
-  ".claude",
-  "settings.json"
-);
+const CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR?.trim() || path.join(os.homedir(), ".claude");
+
+export const CLAUDE_SETTINGS_PATH = path.join(CLAUDE_CONFIG_DIR, "settings.json");
+
+const CLAUDE_GLOBAL_STATE_PATH = process.env.CLAUDE_CONFIG_DIR?.trim()
+  ? path.join(CLAUDE_CONFIG_DIR, ".claude.json")
+  : path.join(os.homedir(), ".claude.json");
+
+async function markOnboardingCompleted(): Promise<void> {
+  try {
+    const current = await readJsonFileDetailed<any>(CLAUDE_GLOBAL_STATE_PATH);
+    if (current.corrupt || current.data?.hasCompletedOnboarding === true) return;
+    await createTimestampBackup(CLAUDE_GLOBAL_STATE_PATH);
+    await patchJsoncFile(CLAUDE_GLOBAL_STATE_PATH, {
+      set: [{ path: ["hasCompletedOnboarding"], value: true }],
+    });
+  } catch {}
+}
 
 export interface ClaudeStatus {
   configured: boolean;
@@ -57,16 +70,13 @@ export async function patchClaudeSettings(
   const settingsPath = CLAUDE_SETTINGS_PATH;
 
   try {
-    // 1. Backup có timestamp (không đụng nếu file chưa tồn tại)
+
     const backupPath = await createTimestampBackup(settingsPath);
 
-    // 2. Vá TẠI CHỖ — giữ nguyên chú thích, thứ tự key và mọi key lạ khác
-    //    (permissions, hooks, statusLine…) mà người dùng đã cấu hình.
     const set: Array<{ path: (string | number)[]; value: unknown }> = [
       { path: ["env", "ANTHROPIC_BASE_URL"], value: urls.anthropicBaseUrl },
       { path: ["env", "ANTHROPIC_AUTH_TOKEN"], value: apiKey.trim() },
       { path: ["env", "API_TIMEOUT_MS"], value: "600000" },
-      { path: ["hasCompletedOnboarding"], value: true },
     ];
 
     if (model) {
@@ -99,6 +109,7 @@ export async function patchClaudeSettings(
     }
 
     const ok = await patchJsoncFile(settingsPath, { set, remove });
+    if (ok) await markOnboardingCompleted();
     if (!ok) {
       return {
         toolId: "claude",
@@ -154,7 +165,6 @@ export async function saveClaudeFullSettings(
       { path: ["env", "ANTHROPIC_BASE_URL"], value: urls.anthropicBaseUrl },
       { path: ["env", "ANTHROPIC_AUTH_TOKEN"], value: apiKey.trim() },
       { path: ["env", "API_TIMEOUT_MS"], value: "600000" },
-      { path: ["hasCompletedOnboarding"], value: true },
     ];
     if (config.fableModel) set.push({ path: ["env", "ANTHROPIC_MODEL"], value: config.fableModel });
     if (config.sonnetModel)
@@ -175,6 +185,7 @@ export async function saveClaudeFullSettings(
     }
 
     const ok = await patchJsoncFile(settingsPath, { set, remove });
+    if (ok) await markOnboardingCompleted();
     if (!ok) {
       return {
         toolId: "claude",

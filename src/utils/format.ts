@@ -1,15 +1,9 @@
 import { StaliPricing, StaliPricingToken, StaliPricingRequest } from "../types";
 
-/**
- * Format currency number to Vietnamese Dong (e.g. 8.300đ)
- */
 export function formatVND(amount: number): string {
   return `${amount.toLocaleString("vi-VN")}đ`;
 }
 
-/**
- * Format token limit number to readable string (e.g. 1.000.000 -> 1M, 256.000 -> 256K)
- */
 export function formatTokens(tokens?: number): string {
   if (!tokens) return "-";
   if (tokens >= 1_000_000) {
@@ -23,9 +17,6 @@ export function formatTokens(tokens?: number): string {
   return String(tokens);
 }
 
-/**
- * Format pricing summary string based on billing_unit
- */
 export function formatPricingSummary(
   billingUnit: "token" | "request",
   pricing: StaliPricing

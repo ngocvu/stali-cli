@@ -1,23 +1,28 @@
 import { access, readdir } from "fs/promises";
 import os from "os";
 import path from "path";
-import { spawnSync } from "child_process";
-import { SUPPORTED_TOOLS } from "../constants/tools";
+import { MANUAL_TOOL_IDS, SUPPORTED_TOOLS } from "../constants/tools";
 import {
   TOOL_BINARY_NAMES,
+  TOOL_EXTRA_BIN_DIRS,
+  TOOL_HOME_ENV_DIRS,
   TOOL_HOME_MARKERS,
-  TOOL_JETBRAINS_MARKERS,
   TOOL_LINUX_PACKAGE_DIRS,
   TOOL_LINUX_SNAP_NAMES,
   TOOL_MACOS_APPS,
   TOOL_PROCESS_MARKERS,
   TOOL_VSCODE_EXTENSIONS,
+  TOOL_XDG_CONFIG_DIRS,
 } from "../constants/tool-binaries";
 import { resolveHomePath } from "../utils/file";
 import { resolveIdeExtensionRoots } from "../utils/ide-extension-roots";
 import { getToolById } from "../utils/tool-utils";
-import { runDoctorScan, type ToolHealthStatus } from "./syncers";
+import { resolveStaliUrls, type StaliResolvedUrls } from "../utils/stali-urls";
+import type { ToolHealthStatus } from "./syncers";
+import { resolveToolConfigPath } from "./syncers/paths";
+import { loadStaliConfig } from "./config";
 import { loadProcessLines } from "./process-lines";
+import { classifyTool, type ToolState } from "./tool-state";
 
 export type DiscoverySignal =
   | "binary"
@@ -25,7 +30,6 @@ export type DiscoverySignal =
   | "vscode"
   | "home"
   | "process"
-  | "jetbrains"
   | "application"
   | "package";
 
@@ -35,6 +39,8 @@ export interface ToolDiscoveryEntry {
   installed: boolean;
   signals: Partial<Record<DiscoverySignal, boolean>>;
   configuredForStali: boolean;
+  state?: ToolState;
+  stateDetail?: string;
   binaryPath?: string;
   configPath: string;
 }
@@ -42,24 +48,42 @@ export interface ToolDiscoveryEntry {
 export interface DiscoveryScanContext {
   ideEntries: Set<string>;
   processLines: string[];
+  binaries: Map<string, string>;
+  urls: StaliResolvedUrls;
 }
 
 export interface DiscoverInstalledToolsOptions {
-  /** Tái sử dụng kết quả doctor scan (tránh quét 2 lần trong `stali info`). */
   health?: ToolHealthStatus[];
   ctx?: DiscoveryScanContext;
 }
 
-function whichBinary(name: string): string | null {
-  if (process.platform === "win32") {
-    const r = spawnSync("where", [name], { encoding: "utf8", shell: true, windowsHide: true });
-    if (r.status !== 0) return null;
-    const line = (r.stdout || "").split(/\r?\n/).find((l) => l.trim())?.trim();
-    return line || null;
+const WINDOWS_EXECUTABLE_EXT = /\.(exe|cmd|bat|ps1)$/i;
+
+async function buildBinaryIndex(): Promise<Map<string, string>> {
+  const home = os.homedir();
+  const dirs = [
+    ...new Set([
+      ...(process.env.PATH ?? "").split(path.delimiter),
+      ...TOOL_EXTRA_BIN_DIRS.map((rel) => path.join(home, rel)),
+    ].filter(Boolean)),
+  ];
+  const listings = await Promise.all(
+    dirs.map(async (dir) => {
+      try {
+        return { dir, entries: await readdir(dir) };
+      } catch {
+        return { dir, entries: [] as string[] };
+      }
+    })
+  );
+  const index = new Map<string, string>();
+  for (const { dir, entries } of listings) {
+    for (const entry of entries) {
+      const name = (process.platform === "win32" ? entry.replace(WINDOWS_EXECUTABLE_EXT, "") : entry).toLowerCase();
+      if (!index.has(name)) index.set(name, path.join(dir, entry));
+    }
   }
-  const r = spawnSync("which", [name], { encoding: "utf8" });
-  if (r.status !== 0) return null;
-  return (r.stdout || "").trim() || null;
+  return index;
 }
 
 async function pathExists(p: string): Promise<boolean> {
@@ -82,53 +106,54 @@ async function dirHasEntries(dir: string): Promise<boolean> {
 
 export async function buildDiscoveryScanContext(): Promise<DiscoveryScanContext> {
   const ideEntries = new Set<string>();
-  await Promise.all(
-    resolveIdeExtensionRoots(os.homedir()).map(async (dir) => {
-      try {
-        const entries = await readdir(dir);
-        for (const e of entries) ideEntries.add(e.toLowerCase());
-      } catch {
-        /* skip */
-      }
-    })
-  );
-  return { ideEntries, processLines: loadProcessLines() };
+  const [, binaries, config] = await Promise.all([
+    Promise.all(
+      resolveIdeExtensionRoots(os.homedir()).map(async (dir) => {
+        try {
+          for (const e of await readdir(dir)) ideEntries.add(e.toLowerCase());
+        } catch {
+          return;
+        }
+      })
+    ),
+    buildBinaryIndex(),
+    loadStaliConfig(),
+  ]);
+  return {
+    ideEntries,
+    processLines: loadProcessLines(),
+    binaries,
+    urls: resolveStaliUrls(config?.baseUrl),
+  };
 }
 
 export function hasIdeExtensionFromIndex(index: Set<string>, markers: string[]): boolean {
-  if (markers.length === 0) return false;
-  return markers.some((m) => {
-    const needle = m.toLowerCase();
+  return markers.some((marker) => {
+    const id = marker.toLowerCase();
     for (const entry of index) {
-      if (entry.includes(needle)) return true;
+      if (entry === id || entry.startsWith(`${id}-`)) return true;
     }
     return false;
   });
 }
 
+const EXECUTABLE_SUFFIX = /\.(exe|cmd|bat|ps1|js|mjs|cjs)$/;
+
+function lineMentions(line: string, needle: string): boolean {
+  if (/[-/@.]/.test(needle)) return line.includes(needle);
+  return line.split(/\s+/).some((token) => {
+    const base = token.split(/[\\/]/).pop()!.replace(EXECUTABLE_SUFFIX, "");
+    return base === needle;
+  });
+}
+
 export function probeRunningProcessFromList(lines: string[], toolId: string): boolean {
-  const names = TOOL_BINARY_NAMES[toolId] || [];
-  const tool = getToolById(toolId);
-  const candidates = [
-    ...new Set([...(names || []), tool?.command].filter(Boolean) as string[]),
+  const self = process.argv.slice(1).join(" ").toLowerCase();
+  const others = lines.filter((line) => !(self && line.endsWith(self)));
+  const needles = [
+    ...new Set([...(TOOL_BINARY_NAMES[toolId] || []), ...(TOOL_PROCESS_MARKERS[toolId] || [])]),
   ].map((n) => n.toLowerCase());
-  const markers = (TOOL_PROCESS_MARKERS[toolId] || []).map((m) => m.toLowerCase());
-  const haystack = lines.join("\n");
-
-  if (markers.length > 0 && markers.some((m) => haystack.includes(m))) {
-    return true;
-  }
-
-  if (candidates.length === 0) return false;
-
-  if (process.platform === "win32") {
-    const out = haystack;
-    return candidates.some((n) => out.includes(`${n}.exe`) || out.includes(n));
-  }
-
-  return candidates.some((name) =>
-    lines.some((line) => line === name || line.endsWith(`/${name}`) || line.includes(name))
-  );
+  return needles.some((needle) => others.some((line) => lineMentions(line, needle)));
 }
 
 async function probeLinuxPackages(toolId: string): Promise<boolean> {
@@ -144,7 +169,7 @@ async function probeLinuxPackages(toolId: string): Promise<boolean> {
       const entries = (await readdir(dir)).map((e) => e.toLowerCase());
       if (names.some((n) => entries.includes(n))) return true;
     } catch {
-      /* skip */
+      continue;
     }
   }
   return false;
@@ -164,36 +189,33 @@ async function probeMacosApplications(toolId: string): Promise<boolean> {
   return false;
 }
 
-/** Phát hiện process đang chạy — dùng buildDiscoveryScanContext() để gọi ps một lần. */
 export function probeRunningProcess(toolId: string): boolean {
   return probeRunningProcessFromList(loadProcessLines(), toolId);
 }
 
-async function probeJetBrainsMarkers(toolId: string): Promise<boolean> {
-  const markers = TOOL_JETBRAINS_MARKERS[toolId] || [];
-  if (markers.length === 0) return false;
-  const home = os.homedir();
-  const checks = markers.map((marker) => pathExists(path.join(home, marker)));
-  const results = await Promise.all(checks);
-  return results.some(Boolean);
-}
-
-async function probeBinary(toolId: string): Promise<{ found: boolean; path?: string }> {
-  const names = TOOL_BINARY_NAMES[toolId] || [];
-  const tool = getToolById(toolId);
-  const candidates = [...new Set([...(names || []), tool?.command].filter(Boolean) as string[])];
-  for (const name of candidates) {
-    const hit = whichBinary(name);
+function probeBinary(toolId: string, binaries: Map<string, string>): { found: boolean; path?: string } {
+  for (const name of TOOL_BINARY_NAMES[toolId] || []) {
+    const hit = binaries.get(name.toLowerCase());
     if (hit) return { found: true, path: hit };
   }
   return { found: false };
 }
 
-async function probeHomeMarkers(toolId: string): Promise<boolean> {
-  const markers = TOOL_HOME_MARKERS[toolId] || [];
+function homeMarkerDirs(toolId: string): string[] {
   const home = os.homedir();
-  const checks = markers.map((marker) => dirHasEntries(path.join(home, marker)));
-  const results = await Promise.all(checks);
+  const dirs = (TOOL_HOME_MARKERS[toolId] || []).map((marker) => path.join(home, marker));
+  for (const name of TOOL_HOME_ENV_DIRS[toolId] || []) {
+    const value = process.env[name]?.trim();
+    if (value) dirs.push(value);
+  }
+  const xdgName = TOOL_XDG_CONFIG_DIRS[toolId];
+  const xdg = process.env.XDG_CONFIG_HOME?.trim();
+  if (xdgName && xdg) dirs.push(path.join(xdg, xdgName));
+  return dirs;
+}
+
+async function probeHomeMarkers(toolId: string): Promise<boolean> {
+  const results = await Promise.all(homeMarkerDirs(toolId).map(dirHasEntries));
   return results.some(Boolean);
 }
 
@@ -210,35 +232,27 @@ export async function discoverTool(
       installed: false,
       signals: {},
       configuredForStali: false,
+      state: "absent",
       configPath: "",
     };
   }
 
-  const configPath = resolveHomePath(tool.configFile);
-  const config = health?.exists ?? (await pathExists(configPath));
-  const vscodeMarkers = TOOL_VSCODE_EXTENSIONS[toolId];
+  const scan = ctx ?? (await buildDiscoveryScanContext());
+  const manual = MANUAL_TOOL_IDS.has(tool.id);
+  const resolved = await resolveToolConfigPath(tool.id);
+  const configPath = resolveHomePath(health?.configPath ?? resolved?.chosen ?? tool.configFile);
+  const config = manual ? false : (health?.exists ?? resolved?.exists ?? (await pathExists(configPath)));
+  const vscodeMarkers = TOOL_VSCODE_EXTENSIONS[tool.id];
 
-  const [binary, home, jetbrains, macApp, linuxPkg] = await Promise.all([
-    probeBinary(toolId),
-    probeHomeMarkers(toolId),
-    probeJetBrainsMarkers(toolId),
-    probeMacosApplications(toolId),
-    probeLinuxPackages(toolId),
+  const [home, macApp, linuxPkg] = await Promise.all([
+    probeHomeMarkers(tool.id),
+    probeMacosApplications(tool.id),
+    probeLinuxPackages(tool.id),
   ]);
 
-  let vscodeHit = false;
-  if (vscodeMarkers) {
-    if (ctx) {
-      vscodeHit = hasIdeExtensionFromIndex(ctx.ideEntries, vscodeMarkers);
-    } else {
-      const scan = await buildDiscoveryScanContext();
-      vscodeHit = hasIdeExtensionFromIndex(scan.ideEntries, vscodeMarkers);
-    }
-  }
-
-  const running = ctx
-    ? probeRunningProcessFromList(ctx.processLines, toolId)
-    : probeRunningProcess(toolId);
+  const binary = probeBinary(tool.id, scan.binaries);
+  const vscodeHit = vscodeMarkers ? hasIdeExtensionFromIndex(scan.ideEntries, vscodeMarkers) : false;
+  const running = probeRunningProcessFromList(scan.processLines, tool.id);
 
   const signals: Partial<Record<DiscoverySignal, boolean>> = {};
   if (binary.found) signals.binary = true;
@@ -246,34 +260,30 @@ export async function discoverTool(
   if (vscodeHit) signals.vscode = true;
   if (home) signals.home = true;
   if (running) signals.process = true;
-  if (jetbrains) signals.jetbrains = true;
   if (macApp) signals.application = true;
   if (linuxPkg) signals.package = true;
 
-  const installed = Boolean(
-    binary.found || config || vscodeHit || home || running || jetbrains || macApp || linuxPkg
-  );
+  const installed = Object.keys(signals).length > 0;
+  const { state, detail } = await classifyTool(tool.id, installed, scan.urls);
 
   return {
     toolId: tool.id,
     toolName: tool.name,
     installed,
     signals,
-    configuredForStali: health?.configuredForStali ?? false,
+    configuredForStali: state === "connected",
+    state,
+    stateDetail: detail,
     binaryPath: binary.path,
     configPath,
   };
 }
 
-/** Quét toàn bộ 13 tool — binary, config, IDE extension, process (song song). */
 export async function discoverInstalledTools(
   opts?: DiscoverInstalledToolsOptions
 ): Promise<ToolDiscoveryEntry[]> {
-  const [health, ctx] = await Promise.all([
-    opts?.health ? Promise.resolve(opts.health) : runDoctorScan(),
-    opts?.ctx ? Promise.resolve(opts.ctx) : buildDiscoveryScanContext(),
-  ]);
-  const byId = new Map(health.map((h) => [h.toolId, h]));
+  const ctx = opts?.ctx ?? (await buildDiscoveryScanContext());
+  const byId = new Map((opts?.health ?? []).map((h) => [h.toolId, h]));
   return Promise.all(
     SUPPORTED_TOOLS.map((tool) => discoverTool(tool.id, byId.get(tool.id), ctx))
   );
@@ -293,7 +303,6 @@ export function formatDiscoverySignal(signals: Partial<Record<DiscoverySignal, b
   if (signals.vscode) parts.push("vscode");
   if (signals.home) parts.push("home");
   if (signals.process) parts.push("process");
-  if (signals.jetbrains) parts.push("jetbrains");
   if (signals.application) parts.push("app");
   if (signals.package) parts.push("package");
   return parts.length > 0 ? parts.join("+") : "—";

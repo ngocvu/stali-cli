@@ -3,9 +3,9 @@ import path from "path";
 import { getStaliHome } from "../constants/paths";
 
 export interface WizardState {
-  /** Đã chạy gateway onboarding sau login lần đầu. */
+
   gatewayOnboardingSeen?: boolean;
-  /** ISO timestamp lần chạy gateway auto trong wizard. */
+
   gatewayAutoRanAt?: string;
 }
 

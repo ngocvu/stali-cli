@@ -1,51 +1,35 @@
-/**
- * Dò đường dẫn cấu hình THẬT của từng tool.
- *
- * Vì sao cần: bản cũ hardcode một đường dẫn cho mỗi tool. Nhiều đường dẫn
- * trong đó SAI so với nơi tool thực sự đọc/ghi — ví dụ DeepSeek CLI dùng
- * `~/.config/deepseek-cli-nodejs/config.json` chứ không phải
- * `~/.deepseek/config.toml`, OpenCode dùng XDG, còn Cline/Roo/Kilo là
- * extension VS Code nên nằm trong `globalStorage/<publisher>.<name>/`.
- *
- * Nguyên tắc: KHÔNG đoán bừa. Mỗi đường dẫn được gắn nhãn mức độ tin cậy:
- *   - "verified"   : đã đối chiếu với tool cài thật / package thật
- *   - "convention" : theo quy ước chuẩn (XDG, VS Code globalStorage)
- *   - "unverified" : chưa kiểm chứng được — KHÔNG hứa hẹn
- *
- * Trạng thái 2026-10-16: claude, codex, deepseek-tui, qwen, openclaw, droid,
- * grok-build, jcode = verified; opencode, cline, roo, kilo = convention;
- * cowork = unverified (là app desktop, không có file cấu hình CLI).
- * và `doctor --paths` in ra đúng nhãn đó để người dùng biết mức tin cậy.
- */
+
 import fs from "fs/promises";
+import { existsSync } from "fs";
+import { readFileSync } from "fs";
 import os from "os";
 import path from "path";
+import { parseJsoncText } from "../../utils/jsonc";
+import { gooseProvidersDir } from "./goose";
+import { zedSettingsPath } from "./zed";
 
 export type PathConfidence = "verified" | "convention" | "unverified";
 
 export interface PathCandidate {
-  /** Đường dẫn tuyệt đối (đã thay ~). */
+
   path: string;
-  /** Vì sao đường dẫn này được xét. */
+
   note: string;
-  /**
-   * Đường dẫn CŨ/SAI do chính stali-cli tạo ra ở bản trước, tool không đọc.
-   * TUYỆT ĐỐI không ưu tiên chỉ vì nó tồn tại.
-   */
+
   legacy?: boolean;
 }
 
 export interface ToolPathInfo {
   toolId: string;
-  /** Đường dẫn được chọn để ghi. */
+
   chosen: string;
-  /** Đường dẫn này có tồn tại trên máy không. */
+
   exists: boolean;
-  /** Mức tin cậy của đường dẫn đã chọn. */
+
   confidence: PathConfidence;
-  /** Các đường dẫn đã xét, theo thứ tự ưu tiên. */
+
   candidates: PathCandidate[];
-  /** Ghi chú thêm (vì sao chọn, cảnh báo). */
+
   note?: string;
 }
 
@@ -56,14 +40,10 @@ function xdgConfigHome(): string {
 }
 
 function appDataDir(): string {
-  // Windows
+
   return process.env.APPDATA?.trim() || path.join(HOME(), "AppData", "Roaming");
 }
 
-/**
- * Gốc thư mục `globalStorage` của các IDE dùng nền VS Code.
- * Extension lưu cấu hình ở `<root>/<publisher>.<name>/`.
- */
 export function ideGlobalStorageRoots(): string[] {
   const home = HOME();
   const roots: string[] = [];
@@ -85,17 +65,44 @@ export function ideGlobalStorageRoots(): string[] {
   return roots;
 }
 
-/** ID extension VS Code (publisher.name) cho các agent hỗ trợ. */
+export function ideUserDirs(): string[] {
+  return ideGlobalStorageRoots().map((root) => path.dirname(root));
+}
+
+export const ROO_AUTO_IMPORT_KEY = "roo-cline.autoImportSettingsPath";
+
+export const ROO_DEFAULT_IMPORT_PATH = () => path.join(HOME(), ".roo", "stali-roo-settings.json");
+
+export function readRooAutoImportPointer(): string | null {
+  for (const dir of ideUserDirs()) {
+    try {
+      const text = readFileSync(path.join(dir, "settings.json"), "utf-8");
+      const value = parseJsoncText<Record<string, unknown>>(text).data?.[ROO_AUTO_IMPORT_KEY];
+      if (typeof value === "string" && value.trim()) {
+        const v = value.trim();
+        return v.startsWith("~") ? path.join(HOME(), v.slice(1)) : path.resolve(v);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+export function clineDataDir(): string {
+  const data = process.env.CLINE_DATA_DIR?.trim();
+  if (data) return data;
+  const dir = process.env.CLINE_DIR?.trim();
+  return dir ? path.join(dir, "data") : path.join(HOME(), ".cline", "data");
+}
+
 export const VSCODE_EXTENSION_IDS: Record<string, string[]> = {
   cline: ["saoudrizwan.claude-dev"],
   roo: ["rooveterinaryinc.roo-cline"],
   kilo: ["kilocode.kilo-code"],
+  continue: ["continue.continue"],
 };
 
-/**
- * Thư mục dữ liệu của một extension VS Code, nếu IDE đã cài extension đó.
- * Trả về đường dẫn đầu tiên tồn tại trên đĩa.
- */
 export async function findVscodeExtensionDir(
   toolId: string
 ): Promise<{ dir: string; extensionId: string } | null> {
@@ -108,7 +115,7 @@ export async function findVscodeExtensionDir(
         const st = await fs.stat(dir);
         if (st.isDirectory()) return { dir, extensionId: id };
       } catch {
-        /* chưa cài */
+        
       }
     }
   }
@@ -124,53 +131,31 @@ async function pathExists(p: string): Promise<boolean> {
   }
 }
 
-/** Định nghĩa đường dẫn cho từng tool. */
 interface PathSpec {
   confidence: PathConfidence;
-  /** Các đường dẫn theo thứ tự ưu tiên; ưu tiên bản đã tồn tại. */
+
   candidates: () => PathCandidate[];
   note?: string;
-}
-
-/**
- * Spec cho extension VS Code: đường dẫn ĐẦY ĐỦ tới file settings trong
- * `globalStorage/<publisher>.<name>/`. Vì `resolveToolConfigPath` ưu tiên
- * ứng viên đã tồn tại, máy nào đã cài extension sẽ tự trỏ đúng thư mục.
- */
-function vscodeSpec(toolId: string, fileName: string, legacyPath: string): PathSpec {
-  return {
-    confidence: "convention",
-    candidates: () => {
-      const out: PathCandidate[] = [];
-      for (const root of ideGlobalStorageRoots()) {
-        for (const id of VSCODE_EXTENSION_IDS[toolId] ?? []) {
-          out.push({
-            path: path.join(root, id, fileName),
-            note: `VS Code globalStorage (${id})`,
-          });
-        }
-      }
-      out.push({ path: legacyPath, note: "đường dẫn cũ của stali-cli — extension không đọc", legacy: true });
-      return out;
-    },
-    note:
-      "Extension VS Code lưu cấu hình trong `globalStorage/<publisher>.<name>/`; " +
-      "stali-cli chọn thư mục của IDE đã cài nếu tìm thấy.",
-  };
 }
 
 const SPECS: Record<string, PathSpec> = {
   claude: {
     confidence: "verified",
     candidates: () => [
-      { path: path.join(HOME(), ".claude", "settings.json"), note: "đã đối chiếu với [CC] cài thật" },
+      {
+        path: path.join(process.env.CLAUDE_CONFIG_DIR?.trim() || path.join(HOME(), ".claude"), "settings.json"),
+        note: "code.claude.com/docs/en/settings (CLAUDE_CONFIG_DIR đổi thư mục gốc)",
+      },
     ],
     note: "[CC] đọc `env` trong file này — đã kiểm chứng trên máy chạy thật",
   },
   codex: {
     confidence: "verified",
     candidates: () => [
-      { path: path.join(HOME(), ".codex", "config.toml"), note: "đã đối chiếu với codex-cli cài thật" },
+      {
+        path: path.join(process.env.CODEX_HOME?.trim() || path.join(HOME(), ".codex"), "config.toml"),
+        note: "codex đọc $CODEX_HOME/config.toml, mặc định ~/.codex",
+      },
     ],
     note: "Codex cần cả config.toml (model_provider) và auth.json (OPENAI_API_KEY)",
   },
@@ -184,36 +169,87 @@ const SPECS: Record<string, PathSpec> = {
     ],
     note:
       "Qwen Code lưu vào ~/.qwen/settings.json — schema: " +
-      "security.auth.selectedType/apiKey + model.name/model.baseUrl",
+      "modelProviders.openai[{id,envKey,baseUrl}] + env.<envKey> + security.auth.selectedType + model.name",
   },
   opencode: {
-    confidence: "convention",
-    candidates: () => [
-      { path: path.join(xdgConfigHome(), "opencode", "config.json"), note: "XDG — OpenCode tạo ~/.config/opencode (đã kiểm chứng)" },
-      { path: path.join(HOME(), ".opencode", "config.json"), note: "đường dẫn cũ của stali-cli — tool dùng XDG", legacy: true },
-    ],
-    note: "OpenCode dùng XDG_CONFIG_HOME, không dùng ~/.opencode",
+    confidence: "verified",
+    candidates: () => {
+      const dir = path.join(xdgConfigHome(), "opencode");
+      return [
+        { path: path.join(dir, "opencode.json"), note: "docs opencode.ai/docs/config: ~/.config/opencode/opencode.json(c)" },
+        { path: path.join(dir, "opencode.jsonc"), note: "biến thể JSONC của cùng file cấu hình" },
+        { path: path.join(dir, "config.json"), note: "tên cũ của stali-cli — OpenCode không liệt kê trong docs", legacy: true },
+        { path: path.join(HOME(), ".opencode", "config.json"), note: "đường dẫn cũ của stali-cli — tool dùng XDG", legacy: true },
+      ];
+    },
+    note:
+      "OpenCode đọc `~/.config/opencode/opencode.json(c)` (XDG_CONFIG_HOME). Provider tự khai trong " +
+      "`provider.<id>` (npm/options.baseURL/apiKey/models), model mặc định `model: \"<provider>/<model>\"`.",
   },
   "deepseek-tui": {
     confidence: "verified",
+    candidates: () => {
+      const legacy = path.join(HOME(), ".deepseek", "config.toml");
+      const current = path.join(HOME(), ".codewhale", "config.toml");
+      return existsSync(current)
+        ? [
+            { path: current, note: "Codewhale (DeepSeek TUI đổi tên) — ưu tiên khi đã tồn tại" },
+            { path: legacy, note: "đường dẫn cũ của DeepSeek TUI" },
+          ]
+        : [{ path: legacy, note: "DeepSeek TUI đọc ~/.deepseek/config.toml; Codewhale dùng làm fallback" }];
+    },
+    note:
+      "DeepSeek TUI (Hmbown/DeepSeek-TUI, nay là Codewhale) dùng TOML: `provider = \"openai\"` + " +
+      "`[providers.openai] api_key/base_url` + `default_text_model`.",
+  },
+  cline: {
+    confidence: "verified",
     candidates: () => [
       {
-        path: path.join(xdgConfigHome(), "deepseek-cli-nodejs", "config.json"),
-        note: "DeepSeek CLI TỰ TẠO đường dẫn này khi chạy (đã kiểm chứng)",
+        path: path.join(clineDataDir(), "settings", "providers.json"),
+        note: "docs.cline.bot cli-reference: ~/.cline/data/settings/providers.json (extension VS Code dùng chung qua SDK)",
       },
-      { path: path.join(HOME(), ".deepseek", "config.toml"), note: "đường dẫn cũ của stali-cli — tool không đọc", legacy: true },
+      { path: path.join(HOME(), ".vscode", "cline_settings.json"), note: "đường dẫn cũ của stali-cli — Cline không đọc", legacy: true },
     ],
-    note: "deepseek-cli dùng JSON trong ~/.config/deepseek-cli-nodejs, KHÔNG phải TOML trong ~/.deepseek",
+    note:
+      "Cline (CLI và extension VS Code) đọc `providers.json` {version, lastUsedProvider, providers.<id>.settings}. " +
+      "Cần mở lại cửa sổ VS Code để extension nạp lại.",
   },
-  cline: vscodeSpec("cline", "cline_settings.json", path.join(HOME(), ".vscode", "cline_settings.json")),
-  roo: vscodeSpec("roo", "roo_settings.json", path.join(HOME(), ".vscode", "roo_settings.json")),
-  kilo: vscodeSpec("kilo", "kilo_settings.json", path.join(HOME(), ".kilo", "config.json")),
+  roo: {
+    confidence: "convention",
+    candidates: () => {
+      const pointer = readRooAutoImportPointer();
+      const out: PathCandidate[] = [];
+      if (pointer) out.push({ path: pointer, note: `${ROO_AUTO_IMPORT_KEY} trong VS Code settings.json` });
+      out.push({ path: ROO_DEFAULT_IMPORT_PATH(), note: "file import do stali-cli tạo, trỏ bằng roo-cline.autoImportSettingsPath" });
+      for (const root of ideGlobalStorageRoots()) {
+        out.push({ path: path.join(root, "rooveterinaryinc.roo-cline", "roo_settings.json"), note: "đường dẫn cũ của stali-cli — Roo không đọc", legacy: true });
+      }
+      out.push({ path: path.join(HOME(), ".vscode", "roo_settings.json"), note: "đường dẫn cũ của stali-cli — Roo không đọc", legacy: true });
+      return out;
+    },
+    note:
+      "Roo Code lưu profile trong VS Code secrets, không có file cấu hình trực tiếp. stali-cli ghi file import " +
+      "(providerProfiles/globalSettings) và đặt `roo-cline.autoImportSettingsPath`; Roo nạp file khi VS Code khởi động lại.",
+  },
+  kilo: {
+    confidence: "verified",
+    candidates: () => {
+      const dir = path.join(xdgConfigHome(), "kilo");
+      return [
+        { path: path.join(dir, "kilo.json"), note: "docs kilo.ai: ~/.config/kilo/kilo.json[c]" },
+        { path: path.join(dir, "kilo.jsonc"), note: "biến thể JSONC của cùng file cấu hình" },
+        { path: path.join(HOME(), ".kilo", "config.json"), note: "đường dẫn cũ của stali-cli — Kilo không đọc", legacy: true },
+      ];
+    },
+    note: "Kilo CLI (fork OpenCode) đọc `~/.config/kilo/kilo.json[c]`, cùng schema provider/model như OpenCode.",
+  },
   openclaw: {
     confidence: "verified",
     candidates: () => [
       {
-        path: path.join(HOME(), ".openclaw", "openclaw.json"),
-        note: "đã đối chiếu docs + bundle openclaw@2026.10.4 (JSON5)",
+        path: process.env.OPENCLAW_CONFIG_PATH?.trim() || path.join(HOME(), ".openclaw", "openclaw.json"),
+        note: "docs.openclaw.ai/gateway/configuration-reference (JSON5; OPENCLAW_CONFIG_PATH ghi đè)",
       },
       {
         path: path.join(HOME(), ".openclaw", "config.json"),
@@ -263,11 +299,11 @@ const SPECS: Record<string, PathSpec> = {
   cowork: {
     confidence: "unverified",
     candidates: () => [
-      { path: path.join(HOME(), ".cowork", "settings.json"), note: "đường dẫn cũ của stali-cli", legacy: true },
+      { path: path.join(HOME(), ".cowork", "settings.json"), note: "file giả do stali-cli bản cũ tạo — Cowork không đọc", legacy: true },
     ],
     note:
-      "Cowork là app desktop của Anthropic, không có CLI cấu hình qua file; npm chỉ có " +
-      "`cowork-harness` (harness test) → CHƯA xác minh được file cấu hình",
+      "Cowork nằm trong Claude Desktop, không có file cấu hình để CLI ghi — " +
+      "cấu hình thủ công trong giao diện hoặc MDM (Base URL https://api.stali.vn, giao thức Anthropic).",
   },
   jcode: {
     confidence: "verified",
@@ -281,18 +317,87 @@ const SPECS: Record<string, PathSpec> = {
       "jcode đọc `~/.jcode/config.toml`: `[provider]` (default_provider/default_model) + " +
       "`[providers.<id>]` (type, base_url, api_key) + `[[providers.<id>.models]]`.",
   },
+  gemini: {
+    confidence: "convention",
+    candidates: () => [
+      {
+        path: path.join(process.env.GEMINI_CLI_HOME?.trim() || HOME(), ".gemini", "settings.json"),
+        note: "docs gemini-cli: ~/.gemini/settings.json (GEMINI_CLI_HOME đổi thư mục gốc)",
+      },
+    ],
+    note:
+      "Gemini CLI chỉ nói giao thức Gemini API của Google (GOOGLE_GEMINI_BASE_URL chỉ đổi địa chỉ API Gemini) — " +
+      "không có base URL OpenAI/Anthropic nên stali-cli không ghi được, cần thao tác tay.",
+  },
+  aider: {
+    confidence: "verified",
+    candidates: () => [
+      {
+        path: process.env.AIDER_CONFIG_FILE?.trim() || path.join(HOME(), ".aider.conf.yml"),
+        note: "aider.chat/docs/config/aider_conf.html: ~/.aider.conf.yml (AIDER_CONFIG_FILE ghi đè)",
+      },
+    ],
+    note:
+      "Aider đọc `~/.aider.conf.yml` (rồi tới gốc git repo/thư mục hiện tại, file sau ưu tiên hơn): " +
+      "`openai-api-base`, `openai-api-key`, `model: openai/<model>`.",
+  },
+  crush: {
+    confidence: "verified",
+    candidates: () => [
+      {
+        path: path.join(
+          process.env.CRUSH_GLOBAL_CONFIG?.trim() || path.join(xdgConfigHome(), "crush"),
+          "crush.json"
+        ),
+        note: "docs charmbracelet/crush: crush.json cạnh crushrc (CRUSH_GLOBAL_CONFIG/XDG_CONFIG_HOME)",
+      },
+    ],
+    note:
+      "Crush đọc `crush.json` (định dạng JSON cũ, vẫn được hỗ trợ): `providers.<id>` " +
+      "(type, base_url, api_key, models[]) + `models.large/small` {provider, model}.",
+  },
+  goose: {
+    confidence: "verified",
+    candidates: () => [
+      {
+        path: path.join(gooseProvidersDir(), "custom_stali.json"),
+        note: "block.github.io/goose providers: custom_providers/<name>.json (Windows: %APPDATA%\\Block\\goose\\config)",
+      },
+    ],
+    note:
+      "Goose nạp provider tuỳ chỉnh từ `custom_providers/custom_stali.json` (engine openai, base_url đầy đủ tới /chat/completions). " +
+      "Khoá API ghi qua `headers.Authorization` trong chính file này; chọn provider bằng `goose session --provider custom_stali`.",
+  },
+  continue: {
+    confidence: "verified",
+    candidates: () => [
+      {
+        path: path.join(HOME(), ".continue", "config.yaml"),
+        note: "docs.continue.dev reference: ~/.continue/config.yaml (config.json là định dạng cũ)",
+      },
+    ],
+    note:
+      "Continue đọc `~/.continue/config.yaml`: `models[]` {name, provider: openai, model, apiBase, apiKey, roles}. " +
+      "Ghi lại bằng YAML chuẩn nên comment trong file bị mất (có backup).",
+  },
+  zed: {
+    confidence: "verified",
+    candidates: () => [
+      {
+        path: zedSettingsPath(),
+        note: "zed.dev docs: settings.json (Linux/macOS ~/.config/zed, Windows %APPDATA%\\Zed), JSONC",
+      },
+    ],
+    note:
+      "Zed đọc `language_models.openai_compatible.<id>` {api_url, available_models[]} và `agent.default_model`. " +
+      "Khoá API KHÔNG nằm trong settings.json: đặt biến môi trường STALI_API_KEY hoặc nhập trong Agent Panel.",
+  },
 };
 
 export function hasPathSpec(toolId: string): boolean {
   return Boolean(SPECS[toolId]);
 }
 
-/**
- * Chọn đường dẫn cấu hình cho tool:
- *  1. Nếu một trong các đường dẫn ứng viên ĐÃ TỒN TẠI → dùng nó (tôn trọng
- *     cấu hình người dùng đang có, kể cả đường dẫn cũ).
- *  2. Nếu chưa có gì → dùng ứng viên ĐẦU TIÊN (đường dẫn đúng nhất).
- */
 export async function resolveToolConfigPath(toolId: string): Promise<ToolPathInfo | null> {
   const spec = SPECS[toolId];
   if (!spec) return null;
@@ -301,9 +406,6 @@ export async function resolveToolConfigPath(toolId: string): Promise<ToolPathInf
   const preferred = candidates.filter((c) => !c.legacy);
   const pool = preferred.length > 0 ? preferred : candidates;
 
-  // 1. Ưu tiên ứng viên ĐÚNG đang tồn tại trên máy.
-  // 2. Nếu chưa có gì, chọn ứng viên ĐÚNG đầu tiên (để tạo mới đúng chỗ).
-  // KHÔNG bao giờ chọn đường dẫn legacy chỉ vì nó tồn tại.
   let chosen = pool[0]?.path ?? candidates[0]?.path ?? "";
   let found = false;
   let note = spec.note;
@@ -335,7 +437,6 @@ export async function resolveToolConfigPath(toolId: string): Promise<ToolPathInf
   };
 }
 
-/** Thông tin đường dẫn cho mọi tool có định nghĩa. */
 export async function resolveAllToolPaths(): Promise<ToolPathInfo[]> {
   const ids = Object.keys(SPECS);
   const out: ToolPathInfo[] = [];
@@ -346,10 +447,6 @@ export async function resolveAllToolPaths(): Promise<ToolPathInfo[]> {
   return out;
 }
 
-/**
- * Đường dẫn của extension VS Code nếu đã cài (dùng để chỉ đúng thư mục
- * globalStorage thay vì đoán).
- */
 export async function resolveVscodeExtensionPath(
   toolId: string
 ): Promise<string | null> {

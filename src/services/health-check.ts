@@ -10,7 +10,7 @@ export interface HealthCheckOptions {
   strict?: boolean;
   toolsOnly?: boolean;
   pluginsOnly?: boolean;
-  /** Sau auth vừa lưu — bỏ validate API lần 2 (setup nhanh hơn). */
+
   authLocalOnly?: boolean;
 }
 
@@ -29,7 +29,7 @@ export interface HealthCheckResult {
   gatewayConfigured: number;
   pendingGateway: string[];
   pendingGatewayCount: number;
-  /** JSON output schema (stali check --json) */
+
   schemaVersion: 2;
 }
 

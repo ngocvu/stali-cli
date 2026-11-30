@@ -48,13 +48,6 @@ export async function runToolsList() {
   console.log(chalk.gray("\nCấu hình: stali configure <toolId> -k sk-stali-...\n"));
 }
 
-/**
- * `stali paths --tools` — in đường dẫn cấu hình THẬT của từng tool kèm mức
- * tin cậy, để người dùng tự kiểm chứng thay vì tin vào lời hứa của CLI.
- *
- * Cột "tồn tại" cho biết file/thư mục đã có trên máy chưa; nếu có, stali-cli
- * sẽ dùng đúng đường dẫn đó (tôn trọng cấu hình sẵn có).
- */
 export async function runToolPaths(opts?: { json?: boolean }): Promise<number> {
   const infos = await resolveAllToolPaths();
   const byId = new Map(infos.map((i) => [i.toolId, i]));

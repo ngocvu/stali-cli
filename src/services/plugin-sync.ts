@@ -6,10 +6,12 @@ import {
   patchAnthropicEnvJsonTool,
   patchCoworkJsonTool,
   patchDroidJsonTool,
-  patchOpenAiProviderJsonTool,
   patchOpenAiTomlTool,
   patchVsCodeAgentJsonTool,
 } from "./syncers/common";
+import { patchOpenCodeFormatConfig } from "./syncers/opencode";
+import { syncTool, buildToolConfigPreview } from "./syncers";
+import { getToolById } from "../utils/tool-utils";
 import type { SyncOptions } from "./syncers/sync-options";
 import { resolveSyncUrls } from "./syncers/sync-options";
 
@@ -27,6 +29,13 @@ export function buildPluginConfigPreview(
   model?: string,
   baseUrl?: string
 ): Record<string, unknown> {
+  const builtin = getToolById(entry.id);
+  if (builtin) {
+    return {
+      patchStyle: inferPluginPatchStyle(entry),
+      ...buildToolConfigPreview(builtin.id, apiKey, model || entry.defaultModel || builtin.defaultModel, baseUrl),
+    };
+  }
   const urls = resolveSyncUrls({ baseUrl });
   const style = inferPluginPatchStyle(entry);
   const resolvedModel = model || entry.defaultModel || "claude-fable-5";
@@ -90,6 +99,10 @@ export async function syncPluginEntry(
   model?: string,
   syncOptions?: SyncOptions
 ): Promise<SyncerResult> {
+  const builtin = getToolById(entry.id);
+  if (builtin) {
+    return syncTool(builtin.id, apiKey, model || entry.defaultModel, syncOptions);
+  }
   const configPath = resolveHomePath(entry.configFile);
   const urls = resolveSyncUrls(syncOptions);
   const resolvedModel = model || entry.defaultModel || "claude-fable-5";
@@ -127,15 +140,7 @@ export async function syncPluginEntry(
         urls
       );
     case "opencode":
-      return patchOpenAiProviderJsonTool(
-        entry.id,
-        entry.name,
-        configPath,
-        apiKey,
-        resolvedModel,
-        undefined,
-        urls
-      );
+      return patchOpenCodeFormatConfig(entry.id, entry.name, configPath, apiKey, resolvedModel, urls);
     case "cowork":
       return patchCoworkJsonTool(
         entry.id,

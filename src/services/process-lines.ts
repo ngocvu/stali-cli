@@ -1,6 +1,5 @@
 import { spawnSync } from "child_process";
 
-/** Load process command lines for discovery (one syscall batch per scan). */
 export function loadProcessLines(): string[] {
   if (process.platform === "win32") {
     return loadWindowsProcessLines();

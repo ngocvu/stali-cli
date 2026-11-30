@@ -93,7 +93,6 @@ async function pullGit(installRoot: string, branch: string) {
   }
 }
 
-/** Checkout release tag hoặc pull branch. */
 async function syncGitRef(installRoot: string, ref: string) {
   const isTag = /^v?\d/.test(ref);
   if (!isTag) {
@@ -187,7 +186,7 @@ async function updateStandaloneInstall(
   try {
     await fs.copyFile(binPath, backup);
   } catch {
-    /* first install */
+    
   }
   await fs.writeFile(binPath, buf, { mode: 0o755 });
   await writeInstallModeMarker({

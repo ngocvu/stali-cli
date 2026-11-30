@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildToolEnvEntries, renderEnvExport } from "../services/export-env";
+import { SUPPORTED_TOOLS } from "../constants/tools";
 import { resolveDoctorFixTargets } from "../services/doctor-fix";
 
 describe("buildToolEnvEntries", () => {
@@ -52,7 +53,7 @@ describe("resolveDoctorFixTargets", () => {
       { toolId: "claude", configuredForStali: true },
     ] as any[];
     const targets = resolveDoctorFixTargets(undefined, statuses, true);
-    expect(targets.length).toBe(13);
+    expect(targets.length).toBe(SUPPORTED_TOOLS.length);
   });
 
   test("installed-only lọc theo danh sách phát hiện", () => {

@@ -1,11 +1,4 @@
-/**
- * Danh mục lệnh của stali-cli — nguồn chân lý DUY NHẤT cho:
- *  - `stali help` / `stali --help` (gợi ý theo nhóm, không cần mạng)
- *  - gợi ý khi gõ sai lệnh ("có phải bạn muốn…?")
- *
- * Trước đây `stali help` phải TẢI file hướng dẫn từ GitHub rồi mới in
- * (chậm, hỏng khi offline). Danh mục này nằm ngay trong binary.
- */
+
 
 export type CommandGroup =
   | "bat-dau"
@@ -15,16 +8,16 @@ export type CommandGroup =
   | "bao-tri";
 
 export interface CommandDoc {
-  /** Tên lệnh (không gồm cờ). */
+
   name: string;
-  /** Câu mô tả ngắn, tiếng Việt. */
+
   summary: string;
-  /** Vài ví dụ thực dụng. */
+
   examples?: string[];
   group: CommandGroup;
-  /** Ẩn khỏi `stali help` gọn (vẫn hiện ở `stali help advanced`). */
+
   advanced?: boolean;
-  /** Tên khác trỏ về cùng chức năng. */
+
   aliases?: string[];
 }
 
@@ -36,7 +29,6 @@ export const COMMAND_GROUPS: Record<CommandGroup, string> = {
   "bao-tri": "🧹 Bảo trì",
 };
 
-/** Thứ tự hiển thị nhóm. */
 export const GROUP_ORDER: CommandGroup[] = [
   "bat-dau",
   "kiem-tra",
@@ -242,7 +234,6 @@ export const COMMANDS: CommandDoc[] = [
   },
 ];
 
-/** Tập hợp mọi tên lệnh + alias (để phát hiện gõ sai). */
 export function allCommandNames(): string[] {
   const out: string[] = [];
   for (const c of COMMANDS) {
@@ -251,7 +242,6 @@ export function allCommandNames(): string[] {
   return out;
 }
 
-/** Khoảng cách Levenshtein (đủ nhanh cho vài chục lệnh). */
 function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
@@ -268,30 +258,25 @@ function levenshtein(a: string, b: string): number {
   return prev[b.length];
 }
 
-/**
- * Gợi ý lệnh gần đúng cho một token người dùng gõ sai.
- * Trả về tối đa `limit` tên lệnh, gần nhất trước.
- */
 export function suggestCommands(input: string, limit = 3): string[] {
   const needle = input.trim().toLowerCase();
   if (!needle) return [];
   const scored = allCommandNames()
     .map((name) => ({ name, distance: levenshtein(needle, name) }))
-    // Ngưỡng: cho phép sai ~1/3 độ dài, tối thiểu 2 ký tự.
+    
     .filter((s) => s.distance <= Math.max(2, Math.floor(needle.length / 3)))
     .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name));
   return scored.slice(0, limit).map((s) => s.name);
 }
 
 export interface RenderHelpOptions {
-  /** Hiện cả lệnh nâng cao (mặc định false). */
+
   advanced?: boolean;
-  /** Chỉ in nhóm này. */
+
   group?: CommandGroup;
   colorize?: (s: string, style: "bold" | "dim" | "cyan") => string;
 }
 
-/** Render trợ giúp từ danh mục offline (không gọi mạng). */
 export function renderCommandHelp(options?: RenderHelpOptions): string {
   const color =
     options?.colorize ??

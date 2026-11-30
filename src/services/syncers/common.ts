@@ -1,7 +1,6 @@
 import { SyncerResult } from "../../types";
 import { resolveStaliUrls, type StaliResolvedUrls } from "../../utils/stali-urls";
 import {
-  readJsonFileDetailed,
   patchJsoncFile,
   readTomlFileDetailed,
   writeTomlFile,
@@ -12,10 +11,6 @@ export interface PatchOptions {
   requireBackup?: boolean;
 }
 
-/**
- * Lỗi khi file cấu hình của người dùng tồn tại nhưng hỏng định dạng.
- * Ném ra để syncer DỪNG thay vì ghi đè làm mất dữ liệu.
- */
 export class CorruptConfigError extends Error {
   constructor(public readonly filePath: string) {
     super(
@@ -26,7 +21,6 @@ export class CorruptConfigError extends Error {
   }
 }
 
-/** Lỗi khi file TOML tồn tại nhưng hỏng — cũng không được ghi đè. */
 export class CorruptTomlError extends Error {
   constructor(public readonly filePath: string) {
     super(
@@ -81,17 +75,6 @@ export async function restoreToolConfig(configPath: string): Promise<SyncerResul
   }
 }
 
-/**
- * Đọc JSON cấu hình để GHI. Ném `CorruptConfigError` nếu file hỏng —
- * người gọi bắt lỗi và trả SyncerResult thất bại thay vì ghi đè.
- */
-async function readJsonForWrite<T = any>(configPath: string): Promise<T> {
-  const read = await readJsonFileDetailed<T>(configPath);
-  if (read.corrupt) throw new CorruptConfigError(configPath);
-  return (read.data ?? ({} as T)) as T;
-}
-
-/** Đọc TOML cấu hình để GHI, ném `CorruptTomlError` nếu hỏng. */
 async function readTomlForWrite<T = any>(configPath: string): Promise<T> {
   const read = await readTomlFileDetailed<T>(configPath);
   if (read.corrupt) throw new CorruptTomlError(configPath);
@@ -110,7 +93,6 @@ export async function patchAnthropicEnvJsonTool(
   try {
     const backupPath = await ensureBackup(configPath, options?.requireBackup ?? false);
 
-    // Vá tại chỗ: giữ chú thích + định dạng + key lạ của người dùng.
     const set: Array<{ path: (string | number)[]; value: unknown }> = [
       { path: ["env", "ANTHROPIC_BASE_URL"], value: urls.anthropicBaseUrl },
       { path: ["env", "ANTHROPIC_AUTH_TOKEN"], value: apiKey.trim() },
@@ -130,65 +112,6 @@ export async function patchAnthropicEnvJsonTool(
     const ok = await patchJsoncFile(configPath, {
       set,
       remove: [["env", "ANTHROPIC_API_KEY"]],
-    });
-    if (!ok) throw new CorruptConfigError(configPath);
-
-    return {
-      toolId,
-      toolName,
-      success: true,
-      message: `Cấu hình ${toolName} thành công!`,
-      configPath,
-      backupPath: backupPath || undefined,
-    };
-  } catch (e: any) {
-    return {
-      toolId,
-      toolName,
-      success: false,
-      message: `Lỗi cấu hình ${toolName}`,
-      configPath,
-      error: e?.message || String(e),
-    };
-  }
-}
-
-export async function patchOpenAiProviderJsonTool(
-  toolId: string,
-  toolName: string,
-  configPath: string,
-  apiKey: string,
-  model?: string,
-  options?: PatchOptions,
-  urls: StaliResolvedUrls = resolveStaliUrls()
-): Promise<SyncerResult> {
-  try {
-    const backupPath = await ensureBackup(configPath, options?.requireBackup ?? false);
-    const resolvedModel = model || "gpt-5.6-sol";
-
-    // Merge vào provider.stali hiện có (không xoá provider khác của người dùng).
-    const data = await readJsonForWrite<Record<string, any>>(configPath);
-    const stali = {
-      ...(data.provider?.stali || {}),
-      npm: "@ai-sdk/openai-compatible",
-      name: "Stali API",
-      options: {
-        ...(data.provider?.stali?.options || {}),
-        baseURL: urls.openAiBaseUrl,
-        apiKey: apiKey.trim(),
-      },
-      models: {
-        ...(data.provider?.stali?.models || {}),
-        [resolvedModel]: { name: resolvedModel },
-      },
-    };
-
-    const ok = await patchJsoncFile(configPath, {
-      set: [
-        { path: ["provider", "stali"], value: stali },
-        { path: ["defaultProvider"], value: "stali" },
-        { path: ["model"], value: resolvedModel },
-      ],
     });
     if (!ok) throw new CorruptConfigError(configPath);
 

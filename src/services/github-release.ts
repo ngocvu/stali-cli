@@ -6,7 +6,6 @@ export interface GithubReleaseInfo {
   publishedAt: string;
 }
 
-/** Latest non-draft GitHub Release tag (e.g. v3.7.0). */
 export async function fetchLatestGithubRelease(
   repo = process.env.STALI_CLI_GITHUB_REPO || DEFAULT_REPO
 ): Promise<GithubReleaseInfo | null> {
@@ -43,7 +42,6 @@ export interface GithubReleaseAsset {
   size: number;
 }
 
-/** Assets attached to a GitHub Release tag (e.g. stali-standalone). */
 export async function fetchReleaseAssets(
   tag: string,
   repo = process.env.STALI_CLI_GITHUB_REPO || DEFAULT_REPO

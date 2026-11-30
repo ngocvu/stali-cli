@@ -2,7 +2,6 @@ import type { CliInfoSnapshot } from "./cli-info";
 
 export type StatusCommand = "status" | "ready";
 
-/** JSON thống nhất cho `stali status --json` và `stali ready --json`. */
 export function formatUserStatusJson(
   info: CliInfoSnapshot,
   command: StatusCommand = "status"

@@ -1,10 +1,13 @@
 import os from "os";
 import path from "path";
 import { IDE_EXTENSION_ROOTS } from "../constants/tool-binaries";
+import { ideGlobalStorageRoots } from "../services/syncers/paths";
 
-/** Absolute paths to scan for VS Code / Cursor / Windsurf extensions. */
 export function resolveIdeExtensionRoots(home = os.homedir()): string[] {
-  const roots = IDE_EXTENSION_ROOTS.map((rel) => path.join(home, rel));
+  const roots = [
+    ...IDE_EXTENSION_ROOTS.map((rel) => path.join(home, rel)),
+    ...ideGlobalStorageRoots(),
+  ];
 
   if (process.env.APPDATA?.trim() || process.env.LOCALAPPDATA?.trim() || process.platform === "win32") {
     const appData = process.env.APPDATA?.trim();

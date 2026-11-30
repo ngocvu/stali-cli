@@ -9,48 +9,17 @@ import { isStaliLikeUrl } from "../../utils/stali-urls";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
 
-/** Đường dẫn cũ (SAI) — Droid đọc `~/.factory/settings.json`. */
 export const DROID_CONFIG_PATH = path.join(os.homedir(), ".droid", "config.json");
 
-/** Chọn `~/.factory/settings.json` (đã kiểm chứng). */
 async function droidPath(): Promise<string> {
   const info = await resolveToolConfigPath("droid");
   return info?.chosen ?? path.join(os.homedir(), ".factory", "settings.json");
 }
 
-/** Tên hiển thị của model Stali trong Droid. */
 function droidDisplayName(modelId: string): string {
   return `Stali: ${modelId}`;
 }
 
-/**
- * Cấu hình Factory Droid (BYOK custom model).
- *
- * Schema đã đối chiếu docs BYOK + binary `droid@0.243.0`:
- *
- * ```json
- * {
- *   "customModels": [
- *     {
- *       "model": "<model-id>",
- *       "displayName": "Stali: <model-id>",
- *       "provider": "generic-chat-completion-api",
- *       "baseUrl": "https://api.stali.vn/v1",
- *       "apiKey": "sk-stali-..."
- *     }
- *   ]
- * }
- * ```
- *
- * Bằng chứng: docs BYOK nêu khoá camelCase `customModels` trong
- * `~/.factory/settings.json`; binary có `custom_models` + trường
- * `model`/`displayName`/`provider`/`baseUrl`/`apiKey`; enum provider gồm
- * `anthropic`, `openai`, `generic-chat-completion-api`. Stali phục vụ
- * Chat Completions nên dùng `generic-chat-completion-api`.
- *
- * Bản cũ ghi `provider: { type, baseUrl, apiKey }` + `model` vào
- * `~/.droid/config.json` — Droid KHÔNG đọc file đó.
- */
 export async function patchDroidSettings(
   apiKey: string,
   model = "claude-fable-5",
@@ -64,10 +33,9 @@ export async function patchDroidSettings(
   try {
     const backupPath = await createTimestampBackup(configPath);
 
-    // Giữ các custom model KHÁC của người dùng, chỉ thay/thêm entry Stali.
     const existing = await readJsonFile<any>(configPath);
     const prior: any[] = Array.isArray(existing?.customModels) ? existing.customModels : [];
-    const kept = prior.filter((m) => m && m.model !== modelId);
+    const kept = prior.filter((m) => m && !(m.model === modelId && isStaliLikeUrl(m.baseUrl, urls)));
 
     const entry = {
       model: modelId,

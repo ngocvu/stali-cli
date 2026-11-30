@@ -31,14 +31,15 @@ Lấy API key: [api.stali.vn/dashboard/keys](https://api.stali.vn/dashboard/keys
 - 🎨 **Giao diện Terminal (Ink)**: wizard 5 bước, menu mũi tên, spinner
 - 🔑 **Quản lý token**: `~/.stali/config.json` (chmod 0600), validate prefix `sk-stali-`
 - 📊 **Bảng giá realtime**: `GET /v1/models` với Zod
-- 🔌 **13 công cụ AI** — wizard + `stali configure <tool>`:
+- 🔌 **19 công cụ AI** — wizard + `stali configure <tool>`:
   - Claude Code, Codex CLI, OpenClaw, DeepSeek TUI, Qwen Code
   - OpenCode, Kilo Code, Droid CLI, Cline, Roo Code
-  - Grok Build, Cowork, jcode
+  - Grok Build, Cowork, jcode, Aider, Crush, Goose, Continue, Zed
+  - Gemini CLI (liệt kê nhưng cần thao tác tay: chỉ nói API Gemini của Google)
 - 🛡️ **Backup timestamp**: `<file>.YYYYMMDD_HHmmss.bak` + `stali restore`
-- 🩺 **Doctor**: `stali doctor` — quét 13 tool với parser schema (không chỉ heuristic)
+- 🩺 **Doctor**: `stali doctor` — quét 16 tool với parser schema (không chỉ heuristic)
 - 🌐 **Gateway**: `stali scan` / `stali gw` — quét app đang dùng và cài Stali API gateway
-- 📋 **Tools**: `stali tools` — liệt kê 13 công cụ + đường dẫn config
+- 📋 **Tools**: `stali tools` — liệt kê 19 công cụ + đường dẫn config
 - ⚙️ **Batch**: `stali configure-all` — cấu hình hàng loạt (dry-run, filter tool)
 - 🐾 **OpenClaw menu**: wizard riêng với status live
 - ⌨️ **Completion**: `stali completion bash|zsh|fish`

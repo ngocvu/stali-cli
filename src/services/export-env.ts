@@ -67,6 +67,21 @@ export function buildToolEnvEntries(
         { key: "STALI_VSCODE_ANTHROPIC_API_KEY", value: apiKey.trim() },
         { key: "STALI_VSCODE_ANTHROPIC_MODEL_ID", value: model },
       ];
+    case "zed":
+      return [{ key: "STALI_API_KEY", value: apiKey.trim(), comment: "Zed đọc khoá openai_compatible từ biến này" }];
+    case "goose":
+    case "continue":
+      return [
+        { key: "STALI_OPENAI_BASE_URL", value: urls.openAiBaseUrl },
+        { key: "STALI_OPENAI_API_KEY", value: apiKey.trim() },
+        { key: "STALI_MODEL", value: model },
+      ];
+    case "aider":
+      return [
+        { key: "OPENAI_API_BASE", value: urls.openAiBaseUrl },
+        { key: "OPENAI_API_KEY", value: apiKey.trim() },
+        { key: "AIDER_MODEL", value: `openai/${model}` },
+      ];
     case "qwen":
       return [
         { key: "QWEN_OPENAI_BASE_URL", value: urls.openAiBaseUrl },
