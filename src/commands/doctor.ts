@@ -1,6 +1,6 @@
 import chalk from "chalk";
 import { loadStaliConfig } from "../services/config";
-import { runDoctorFix } from "../services/doctor-fix";
+import { runGatewayInstall } from "../services/gateway-install";
 import { runPluginsDoctorFix } from "../services/plugin-doctor-fix";
 import { runPluginsDoctor, type PluginHealthStatus } from "../services/plugin-doctor";
 import { runDoctorScan } from "../services/syncers";
@@ -362,14 +362,14 @@ export async function runDoctor(
       process.exit(allOk ? 0 : 1);
     }
 
-    const { items: toolItems, allOk: toolsOk } = await runDoctorFix({
+    const { items: toolItems, allOk: toolsOk } = await runGatewayInstall({
       apiKey,
       model: fixOpts.model,
       baseUrl: cfg?.baseUrl,
-      toolInputs,
+      only: toolInputs,
       dryRun: fixOpts.dryRun,
       force: fixOpts.force,
-      installedOnly: fixOpts.installedOnly,
+      all: !toolInputs && fixOpts.installedOnly === false,
     });
 
     if (view?.toolsOnly) {

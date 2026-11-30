@@ -9,10 +9,9 @@ const KEY = "sk-stali-test-key-0123456789012345678901234567890";
 
 function runDiscovery(home: string): { status: number | null; stdout: string } {
   const code = `
-    const { discoverStaliKey, discoverAllStaliKeys } = await import("./key-discovery.ts");
+    const { discoverStaliKey } = await import("./key-discovery.ts");
     const one = await discoverStaliKey();
-    const all = await discoverAllStaliKeys();
-    console.log(JSON.stringify({ one, count: all.length }));
+    console.log(JSON.stringify({ one }));
   `;
 
   const cleanEnv: Record<string, string | undefined> = { ...process.env, HOME: home, USERPROFILE: home };
@@ -69,7 +68,6 @@ describe("key-discovery", () => {
       const out = JSON.parse(r.stdout.trim());
 
       expect(out.one).toBeNull();
-      expect(out.count).toBe(0);
     } finally {
       await fs.rm(home, { recursive: true, force: true });
     }
@@ -108,7 +106,6 @@ describe("key-discovery", () => {
       expect(r.status).toBe(0);
       const out = JSON.parse(r.stdout.trim());
       expect(out.one).toBeNull();
-      expect(out.count).toBe(0);
     } finally {
       await fs.rm(home, { recursive: true, force: true });
     }

@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { writeFileAtomic } from "../utils/file";
 import { existsSync } from "fs";
 import os from "os";
 import path from "path";
@@ -331,7 +332,7 @@ export async function writeAutoUpdateConfig(partial: AutoUpdateConfig): Promise<
   }
   const next = { ...prev, ...partial, updatedAt: new Date().toISOString() };
   await fs.mkdir(getStaliHome(), { recursive: true });
-  await fs.writeFile(file, JSON.stringify(next, null, 2) + "\n", "utf8");
+  await writeFileAtomic(file, JSON.stringify(next, null, 2) + "\n");
 }
 
 export async function readAutoUpdateConfig(): Promise<AutoUpdateConfig | null> {

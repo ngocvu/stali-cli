@@ -41,8 +41,15 @@ export async function writeFileAtomic(
     dir,
     `.${path.basename(filePath)}.stali-${process.pid}-${Date.now().toString(36)}.tmp`
   );
+  let mode = options?.mode ?? 0o600;
+  if (options?.mode === undefined) {
+    try {
+      mode = (await fs.stat(filePath)).mode & 0o777;
+    } catch {}
+  }
   try {
-    await fs.writeFile(tmp, content, options?.mode !== undefined ? { mode: options.mode } : undefined);
+    await fs.writeFile(tmp, content, { mode });
+    await fs.chmod(tmp, mode);
     await fs.rename(tmp, filePath);
   } catch (e) {
     await fs.rm(tmp, { force: true }).catch(() => {});
@@ -97,8 +104,8 @@ export async function readJsonFile<T = any>(filePath: string): Promise<T | null>
 export class CorruptConfigError extends Error {
   constructor(public readonly filePath: string) {
     super(
-      `File cấu hình hỏng định dạng: ${filePath}\n` +
-        `Đã DỪNG để không ghi đè mất dữ liệu. Sửa tay hoặc sao lưu rồi xoá file này, sau đó chạy lại.`
+      `File cấu hình hỏng định dạng: ${filePath} — không ghi đè để tránh mất dữ liệu. ` +
+        `Sửa tay (hoặc sao lưu rồi xoá) file này rồi chạy lại.`
     );
     this.name = "CorruptConfigError";
   }

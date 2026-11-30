@@ -21,7 +21,7 @@ import { resolveStaliUrls, type StaliResolvedUrls } from "../utils/stali-urls";
 import type { ToolHealthStatus } from "./syncers";
 import { resolveToolConfigPath } from "./syncers/paths";
 import { loadStaliConfig } from "./config";
-import { loadProcessLines } from "./process-lines";
+import { loadProcessLines, loadProcessLinesAsync } from "./process-lines";
 import { classifyTool, type ToolState } from "./tool-state";
 
 export type DiscoverySignal =
@@ -50,6 +50,7 @@ export interface DiscoveryScanContext {
   processLines: string[];
   binaries: Map<string, string>;
   urls: StaliResolvedUrls;
+  linuxPackageDirs?: Map<string, Promise<string[]>>;
 }
 
 export interface DiscoverInstalledToolsOptions {
@@ -106,7 +107,7 @@ async function dirHasEntries(dir: string): Promise<boolean> {
 
 export async function buildDiscoveryScanContext(): Promise<DiscoveryScanContext> {
   const ideEntries = new Set<string>();
-  const [, binaries, config] = await Promise.all([
+  const [, binaries, config, processLines] = await Promise.all([
     Promise.all(
       resolveIdeExtensionRoots(os.homedir()).map(async (dir) => {
         try {
@@ -118,12 +119,14 @@ export async function buildDiscoveryScanContext(): Promise<DiscoveryScanContext>
     ),
     buildBinaryIndex(),
     loadStaliConfig(),
+    loadProcessLinesAsync(),
   ]);
   return {
     ideEntries,
-    processLines: loadProcessLines(),
+    processLines,
     binaries,
     urls: resolveStaliUrls(config?.baseUrl),
+    linuxPackageDirs: new Map(),
   };
 }
 
@@ -156,23 +159,29 @@ export function probeRunningProcessFromList(lines: string[], toolId: string): bo
   return needles.some((needle) => others.some((line) => lineMentions(line, needle)));
 }
 
-async function probeLinuxPackages(toolId: string): Promise<boolean> {
+async function probeLinuxPackages(toolId: string, ctx?: DiscoveryScanContext): Promise<boolean> {
   if (process.platform !== "linux") return false;
   const home = os.homedir();
   const binaryNames = TOOL_BINARY_NAMES[toolId] || [];
   const snapNames = TOOL_LINUX_SNAP_NAMES[toolId] || [];
   const names = [...new Set([...binaryNames, ...snapNames])].map((n) => n.toLowerCase());
 
-  for (const rel of TOOL_LINUX_PACKAGE_DIRS) {
-    const dir = rel.startsWith("/") ? rel : path.join(home, rel);
-    try {
-      const entries = (await readdir(dir)).map((e) => e.toLowerCase());
-      if (names.some((n) => entries.includes(n))) return true;
-    } catch {
-      continue;
-    }
-  }
-  return false;
+  const cache = ctx?.linuxPackageDirs ?? new Map<string, Promise<string[]>>();
+  const listings = await Promise.all(
+    TOOL_LINUX_PACKAGE_DIRS.map((rel) => {
+      const dir = rel.startsWith("/") ? rel : path.join(home, rel);
+      let entries = cache.get(dir);
+      if (!entries) {
+        entries = readdir(dir).then(
+          (list) => list.map((e) => e.toLowerCase()),
+          () => [] as string[]
+        );
+        cache.set(dir, entries);
+      }
+      return entries;
+    })
+  );
+  return listings.some((entries) => names.some((n) => entries.includes(n)));
 }
 
 async function probeMacosApplications(toolId: string): Promise<boolean> {
@@ -247,7 +256,7 @@ export async function discoverTool(
   const [home, macApp, linuxPkg] = await Promise.all([
     probeHomeMarkers(tool.id),
     probeMacosApplications(tool.id),
-    probeLinuxPackages(tool.id),
+    probeLinuxPackages(tool.id, scan),
   ]);
 
   const binary = probeBinary(tool.id, scan.binaries);

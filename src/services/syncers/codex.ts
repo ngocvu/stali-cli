@@ -145,6 +145,8 @@ export async function resetCodexSettings(): Promise<SyncerResult> {
       };
     }
     const parsed = tomlRead.data || {};
+    const ours = parsed.model_provider === "stali";
+    if (ours) delete parsed.model;
     if (parsed.model_providers?.stali) {
       delete parsed.model_providers.stali;
     }
@@ -156,6 +158,26 @@ export async function resetCodexSettings(): Promise<SyncerResult> {
       if (isLegacySubagentEntry(parsed.agents.subagent)) delete parsed.agents.subagent;
     }
     await writeTomlFile(CODEX_CONFIG_PATH, parsed);
+
+    const authRead = await readJsonFileDetailed<Record<string, any>>(CODEX_AUTH_PATH);
+    if (authRead.corrupt) {
+      return {
+        toolId: "codex",
+        toolName: "[OC] CLI",
+        success: false,
+        message: "auth.json hỏng định dạng — đã reset config.toml, CHƯA sửa auth.json",
+        configPath: CODEX_AUTH_PATH,
+        backupPath: backupPath || undefined,
+        error: `File ${CODEX_AUTH_PATH} không parse được.`,
+      };
+    }
+    const auth = authRead.data;
+    if (auth && typeof auth.OPENAI_API_KEY === "string" && auth.OPENAI_API_KEY.startsWith("sk-stali-")) {
+      await createTimestampBackup(CODEX_AUTH_PATH);
+      delete auth.OPENAI_API_KEY;
+      if (auth.auth_mode === "apikey") delete auth.auth_mode;
+      await writeJsonFile(CODEX_AUTH_PATH, auth);
+    }
     return {
       toolId: "codex",
       toolName: "[OC] CLI",

@@ -37,7 +37,7 @@ function confidenceLabel(c: PathConfidence): string {
 
 export async function runToolsList() {
   const statuses = await runDoctorScan();
-  console.log(chalk.bold.cyan("\n🔧 STALI CLI — 13 công cụ hỗ trợ\n"));
+  console.log(chalk.bold.cyan(`\n🔧 STALI CLI — ${SUPPORTED_TOOLS.length} công cụ hỗ trợ\n`));
   for (const s of statuses) {
     const icon = s.configuredForStali ? chalk.green("✓") : chalk.yellow("○");
     console.log(

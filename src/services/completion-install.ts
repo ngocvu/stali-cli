@@ -2,6 +2,8 @@ import fs from "fs/promises";
 import path from "path";
 import os from "os";
 import { renderCompletion } from "../commands/completion";
+import { writeFileAtomic } from "../utils/file";
+import { createTimestampBackup } from "../utils/backup";
 
 const MARKER_START = "# >>> stali-cli completion >>>";
 const MARKER_END = "# <<< stali-cli completion <<<";
@@ -34,6 +36,11 @@ async function ensureDir(filePath: string) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
 }
 
+async function writeRcFile(rcPath: string, content: string): Promise<void> {
+  await createTimestampBackup(rcPath);
+  await writeFileAtomic(rcPath, content);
+}
+
 async function installBash(script: string, home: string): Promise<CompletionInstallResult> {
   const rcPath = path.join(home, ".bashrc");
   const block = `${MARKER_START}\neval "$(stali completion bash)"\n${MARKER_END}`;
@@ -57,7 +64,7 @@ async function installBash(script: string, home: string): Promise<CompletionInst
       new RegExp(`${MARKER_START}[\\s\\S]*?${MARKER_END}`),
       block
     );
-    await fs.writeFile(rcPath, updated, "utf8");
+    await writeRcFile(rcPath, updated);
     return {
       shell: "bash",
       path: rcPath,
@@ -67,7 +74,7 @@ async function installBash(script: string, home: string): Promise<CompletionInst
   }
 
   const suffix = existing.endsWith("\n") || existing.length === 0 ? "" : "\n";
-  await fs.writeFile(rcPath, `${existing}${suffix}\n${block}\n`, "utf8");
+  await writeRcFile(rcPath, `${existing}${suffix}\n${block}\n`);
   return {
     shell: "bash",
     path: rcPath,
@@ -135,7 +142,12 @@ async function installZsh(script: string, home: string): Promise<CompletionInsta
   }
   let changedRc = false;
   if (!rc.includes(".config/zsh/completions")) {
-    rc += `${rc.endsWith("\n") || rc.length === 0 ? "" : "\n"}${fpathLine}\n`;
+    const compinitLine = /^[^#\n]*compinit/m.exec(rc);
+    if (compinitLine) {
+      rc = `${rc.slice(0, compinitLine.index)}${fpathLine}\n${rc.slice(compinitLine.index)}`;
+    } else {
+      rc += `${rc.endsWith("\n") || rc.length === 0 ? "" : "\n"}${fpathLine}\n`;
+    }
     changedRc = true;
   }
   if (!rc.includes("compinit")) {
@@ -143,7 +155,7 @@ async function installZsh(script: string, home: string): Promise<CompletionInsta
     changedRc = true;
   }
   if (changedRc) {
-    await fs.writeFile(zshrc, rc, "utf8");
+    await writeRcFile(zshrc, rc);
   }
 
   return {
@@ -212,12 +224,11 @@ async function uninstallBash(home: string): Promise<CompletionInstallResult> {
       message: "Không tìm thấy block stali-cli trong ~/.bashrc",
     };
   }
-  const updated = existing
-    .replace(new RegExp(`\\n?${MARKER_START}[\\s\\S]*?${MARKER_END}\\n?`), "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trimEnd();
-  const content = updated ? `${updated}\n` : "";
-  await fs.writeFile(rcPath, content, "utf8");
+  const content = existing.replace(
+    new RegExp(`\\n?${MARKER_START}[\\s\\S]*?${MARKER_END}\\n?`),
+    ""
+  );
+  await writeRcFile(rcPath, content);
   return {
     shell: "bash",
     path: rcPath,

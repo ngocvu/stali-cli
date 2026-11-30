@@ -59,31 +59,3 @@ export function deleteJsoncKey(text: string, path: (string | number)[]): string 
 export function detectEol(text: string): string {
   return text.includes("\r\n") ? "\r\n" : "\n";
 }
-
-export function mergeJsoncObject(
-  text: string,
-  path: (string | number)[],
-  patch: Record<string, unknown>,
-  opts?: { removeKeys?: string[] }
-): string {
-  let out = text;
-  for (const key of opts?.removeKeys ?? []) {
-    out = deleteJsoncKey(out, [...path, key]);
-  }
-  for (const [key, value] of Object.entries(patch)) {
-    out = setJsoncValue(out, [...path, key], value);
-  }
-  return out;
-}
-
-export interface JsoncFileRead<T = any> {
-
-  text: string;
-
-  data: T | null;
-
-  exists: boolean;
-
-  hasComments: boolean;
-  errors: ParseError[];
-}

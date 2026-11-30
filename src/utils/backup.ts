@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { constants as fsConstants } from "fs";
 import path from "path";
 
 export function getTimestamp(): string {
@@ -65,10 +66,18 @@ export async function createTimestampBackup(
   }
 
   const timestamp = getTimestamp();
-  const backupPath = `${filePath}.${timestamp}.bak`;
+  let backupPath = `${filePath}.${timestamp}.bak`;
 
   try {
-    await fs.copyFile(filePath, backupPath);
+    for (let i = 0; ; i++) {
+      try {
+        await fs.copyFile(filePath, backupPath, fsConstants.COPYFILE_EXCL);
+        break;
+      } catch (e: any) {
+        if (e?.code !== "EEXIST" || i >= 1000) throw e;
+        backupPath = `${filePath}.${timestamp}${String(i + 1).padStart(3, "0")}.bak`;
+      }
+    }
     await restrictBackupPermissions(backupPath);
     await pruneBackups(filePath, options?.keep ?? backupKeepCount());
     return backupPath;
@@ -97,7 +106,11 @@ export async function listBackupsForFile(filePath: string): Promise<string[]> {
   return entries
     .filter((name) => name.startsWith(pattern) && name.endsWith(suffix))
     .map((name) => path.join(dir, name))
-    .sort((a, b) => b.localeCompare(a));
+    .sort((a, b) => {
+      const x = a.slice(0, -4);
+      const y = b.slice(0, -4);
+      return x < y ? 1 : x > y ? -1 : 0;
+    });
 }
 
 export async function restoreFromBackup(
@@ -113,7 +126,7 @@ export async function restoreFromBackup(
 
   const target =
     targetPath ||
-    resolvedBackup.replace(/\.(\d{8}_\d{6})\.bak$/, "");
+    resolvedBackup.replace(/\.(\d{8}_\d{6}\d{0,3})\.bak$/, "");
 
   if (!target || target === resolvedBackup) {
     throw new Error("Không xác định được file đích từ backup path");

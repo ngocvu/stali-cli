@@ -65,8 +65,14 @@ export const COMMANDS: CommandDoc[] = [
     group: "kiem-tra",
   },
   {
+    name: "verify",
+    summary: "Xác minh thật: gọi API kiểm tra key còn sống và model còn tồn tại",
+    examples: ["stali verify", "stali verify --tool claude --json"],
+    group: "kiem-tra",
+  },
+  {
     name: "doctor",
-    summary: "Chẩn đoán chi tiết 13 tool; --fix để sửa tool chưa trỏ Stali",
+    summary: "Chẩn đoán chi tiết từng tool; --fix để sửa tool chưa trỏ Stali",
     examples: ["stali doctor", "stali doctor --fix -k sk-stali-xxxx", "stali doctor --json"],
     group: "kiem-tra",
   },
@@ -78,7 +84,7 @@ export const COMMANDS: CommandDoc[] = [
   },
   {
     name: "configure",
-    summary: "Cấu hình MỘT tool cụ thể (dùng --dry-run để xem trước)",
+    summary: "Nối MỘT tool vào Stali (alias của gateway install --only <tool> --force)",
     examples: [
       "stali configure claude --dry-run -k sk-stali-xxxx",
       "stali configure codex -k sk-stali-xxxx",
@@ -87,16 +93,16 @@ export const COMMANDS: CommandDoc[] = [
   },
   {
     name: "configure-all",
-    summary: "Cấu hình hàng loạt nhiều tool",
+    summary: "Alias của gateway install: nối nhiều tool vào Stali",
     examples: [
-      "stali configure-all --installed-only -k sk-stali-xxxx",
+      "stali configure-all -k sk-stali-xxxx",
       "stali configure-all --tools cline,roo -k sk-stali-xxxx",
     ],
     group: "cau-hinh",
   },
   {
     name: "tools",
-    summary: "Liệt kê 13 tool hỗ trợ kèm đường dẫn file cấu hình",
+    summary: "Liệt kê mọi tool hỗ trợ kèm đường dẫn file cấu hình",
     group: "cau-hinh",
   },
   {

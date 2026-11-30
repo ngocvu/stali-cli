@@ -4,7 +4,7 @@ import { SyncerResult } from "../../types";
 import { patchJsoncFile, readJsonFileDetailed } from "../../utils/file";
 import { createTimestampBackup } from "../../utils/backup";
 import { STALI_PROVIDER_ID } from "../../constants/tool-providers";
-import { CorruptConfigError } from "./common";
+import { CorruptConfigError } from "../../utils/file";
 import { resolveToolConfigPath } from "./paths";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";

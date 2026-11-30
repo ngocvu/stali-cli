@@ -43,10 +43,6 @@ export async function loadModelCatalog(opts?: {
   return catalog;
 }
 
-export function invalidateModelCatalog(): void {
-  cache = null;
-}
-
 export function modelExists(catalog: ModelCatalog, modelId: string): boolean {
   if (!modelId) return false;
   return catalog.models.some((m) => m.id === modelId);
@@ -124,13 +120,4 @@ export function pickBestDefault(
   const ok = models.filter((m) => m.supported_endpoint_types?.includes(protocol));
   if (ok.length === 0) return models[0]?.id ?? "";
   return ok[0].id;
-}
-
-export function describeModel(m: StaliModel): string {
-  const price =
-    "per_request" in m.pricing
-      ? `${m.pricing.per_request}đ/lần`
-      : `${m.pricing.input_per_1m}/${m.pricing.output_per_1m}đ mỗi 1M token`;
-  const ctx = m.context_window ? ` · ${Math.round(m.context_window / 1000)}k ctx` : "";
-  return `${m.id} — ${m.display_name || m.id} (${m.billing_unit}, ${price})${ctx}`;
 }

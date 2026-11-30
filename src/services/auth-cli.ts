@@ -1,7 +1,6 @@
 import { validateApiKeyAndFetchModels } from "./api";
 import { loadStaliConfig, loadStaliConfigOrCorrupt, saveStaliConfig, resetStaliConfig } from "./config";
 import { maskToken } from "../utils/token";
-import { STALI_DOCS_URL } from "../constants/api";
 
 export const STALI_DASHBOARD_KEYS_URL = "https://api.stali.vn/dashboard/keys";
 
@@ -102,15 +101,4 @@ export async function authStatus(options?: {
 
 export async function authLogout(): Promise<boolean> {
   return resetStaliConfig();
-}
-
-export function getAuthHelpText(): string {
-  return `# Đăng nhập Stali API
-# 1. Tạo key: ${STALI_DASHBOARD_KEYS_URL}
-# 2. Lưu key:
-stali auth login -k sk-stali-...
-# 3. Kiểm tra:
-stali auth status
-
-# Docs: ${STALI_DOCS_URL}`;
 }

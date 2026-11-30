@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import { StaliConfigFile, StaliConfigFileSchema } from "../types";
 import { readJsonFile, writeJsonFile } from "../utils/file";
+import { createTimestampBackup } from "../utils/backup";
 import { STALI_OPENAI_BASE_URL } from "../constants/api";
 import {
   getStaliConfigPath,
@@ -29,7 +30,9 @@ export async function loadStaliConfig(): Promise<StaliConfigFile | null> {
 export async function saveStaliConfig(
   updates: Partial<StaliConfigFile>
 ): Promise<StaliConfigFile> {
-  const current = (await loadStaliConfig()) || {
+  const existing = await loadStaliConfig();
+  if (!existing) await createTimestampBackup(getStaliConfigPath());
+  const current = existing || {
     apiKey: "",
     baseUrl: STALI_OPENAI_BASE_URL,
     configuredApps: {},

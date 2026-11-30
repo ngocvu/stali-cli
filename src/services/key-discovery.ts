@@ -67,8 +67,3 @@ export async function discoverStaliKey(): Promise<DiscoveredKey | null> {
   }
   return null;
 }
-
-export async function discoverAllStaliKeys(): Promise<DiscoveredKey[]> {
-  const candidates = await candidateKeys();
-  return candidates.filter((c) => isValidStaliTokenFormat(c.key));
-}

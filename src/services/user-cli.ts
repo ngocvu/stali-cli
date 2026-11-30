@@ -11,11 +11,11 @@ export function printUserQuickReference(): void {
   console.log(chalk.cyan("  npm install -g stali-cli@latest"));
   console.log(chalk.cyan("  stali -k sk-stali-...          # nhanh nhất"));
   console.log(chalk.cyan("  stali setup -k sk-stali-...    # tương đương"));
-  console.log(chalk.cyan("  stali onboard -k sk-stali-...  # alias setup\n"));
+  console.log(chalk.cyan("  stali onboard -k sk-stali-...  # alias của setup\n"));
   console.log(chalk.white("Kiểm tra"));
   console.log(chalk.cyan("  stali status / stali ready     # trạng thái nhanh"));
   console.log(chalk.cyan("  stali check                    # mặc định nhanh (--full = đầy đủ)"));
-  console.log(chalk.cyan("  stali doctor                   # chi tiết 13 tool\n"));
+  console.log(chalk.cyan("  stali doctor                   # chi tiết từng tool\n"));
   console.log(chalk.white("Gateway"));
   console.log(chalk.cyan("  stali scan                    # quét app AI đang dùng"));
   console.log(chalk.cyan("  stali gw                      # auto cài gateway app đã quét\n"));

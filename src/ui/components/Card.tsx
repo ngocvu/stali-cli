@@ -41,16 +41,3 @@ export const Card: React.FC<CardProps> = ({
     </Box>
   );
 };
-
-interface BadgeProps {
-  label: string;
-  color?: string;
-}
-
-export const Badge: React.FC<BadgeProps> = ({ label, color = "green" }) => {
-  return (
-    <Text backgroundColor={color} color="black" bold>
-      {` ${label} `}
-    </Text>
-  );
-};

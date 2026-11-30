@@ -4,7 +4,7 @@ import fs from "fs/promises";
 import { SyncerResult } from "../../types";
 import { readJsonFileDetailed, writeJsonFile } from "../../utils/file";
 import { createTimestampBackup } from "../../utils/backup";
-import { CorruptConfigError } from "./common";
+import { CorruptConfigError } from "../../utils/file";
 import { resolveToolConfigPath } from "./paths";
 import { isStaliLikeUrl } from "../../utils/stali-urls";
 import type { SyncOptions } from "./sync-options";

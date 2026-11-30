@@ -2,6 +2,7 @@ import Table from "cli-table3";
 import chalk from "chalk";
 import { fetchRealtimeModels } from "../services/api";
 import { formatPricingSummary, formatTokens } from "../utils/format";
+import { SUPPORTED_TOOLS } from "../constants/tools";
 import { resolveApiKey, resolveBaseUrl } from "./context";
 
 export async function displayModelsTable(apiKey?: string) {
@@ -54,7 +55,7 @@ export async function displayModelsTable(apiKey?: string) {
   console.log(table.toString());
   console.log(
     chalk.gray(
-      "\n💡 Chạy 'stali' để mở wizard cấu hình cho 13 công cụ AI (Claude, Codex, OpenClaw, …).\n"
+      `\n💡 Chạy 'stali' để mở wizard cấu hình cho ${SUPPORTED_TOOLS.length} công cụ AI (Claude, Codex, OpenClaw, …).\n`
     )
   );
 }

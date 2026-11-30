@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
-/**
- * Offline E2E smoke — không cần network hay api.stali.vn parent repo.
- */
+
 import { spawnSync } from "child_process";
 import fs from "fs/promises";
 import path from "path";
@@ -85,9 +83,6 @@ async function main() {
 
   const docPlugins = run(["doctor", "--plugins-only", "--json"]);
   assert("doctor --plugins-only --json exit 0|1", docPlugins.status === 0 || docPlugins.status === 1);
-
-  const removed = run(["plugins", "doctor", "--json"]);
-  assert("plugins doctor removed exit 2", removed.status === 2);
 
   const checkTools = run(["check", "--tools-only", "--json"]);
   assert("check --tools-only --json", checkTools.status === 0 || checkTools.status === 1);

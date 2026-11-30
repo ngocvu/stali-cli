@@ -1,4 +1,4 @@
-import { spawnSync } from "child_process";
+import { execFile } from "child_process";
 import fs from "fs/promises";
 import { VERSION } from "../version";
 import {
@@ -118,16 +118,33 @@ function summarizeGateway(entries: ToolDiscoveryEntry[]): CliGatewaySummary {
   };
 }
 
-function detectBunVersion(): string | undefined {
+function detectBunVersion(): Promise<string | undefined> {
   const bun = process.env.BUN_BIN || "bun";
-  const r = spawnSync(bun, ["--version"], { encoding: "utf8", timeout: 5000 });
-  return r.stdout?.trim() || undefined;
+  return new Promise((resolve) => {
+    execFile(bun, ["--version"], { encoding: "utf8", timeout: 5000 }, (err, stdout) => {
+      resolve(err ? undefined : stdout.trim() || undefined);
+    });
+  });
+}
+
+const NPM_CHECK_TIMEOUT_MS = 1500;
+
+async function fetchNpmQuick(): Promise<VersionCheckResult | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), NPM_CHECK_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([fetchNpmLatestVersion().catch(() => undefined), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function gatherCliInfo(options?: GatherCliInfoOptions): Promise<CliInfoSnapshot> {
   const offline = options?.offline ?? false;
   const validateAuth = options?.validateAuth ?? !offline;
-  const checkNpm = options?.checkNpm ?? !offline;
+  const checkNpm = options?.checkNpm ?? false;
   const skipPluginScan = options?.skipPluginScan ?? offline;
   const skipBun = options?.skipBunVersion ?? offline;
 
@@ -149,10 +166,10 @@ export async function gatherCliInfo(options?: GatherCliInfoOptions): Promise<Cli
       }));
 
   const npmPromise = checkNpm
-    ? fetchNpmLatestVersion()
+    ? fetchNpmQuick()
     : Promise.resolve(undefined as VersionCheckResult | undefined);
 
-  const [auth, pluginSummary, installInfo, gatewayEntries, npm, telemetryCfg, telemetryQueue] =
+  const [auth, pluginSummary, installInfo, gatewayEntries, npm, telemetryCfg, telemetryQueue, bunVersion] =
     await Promise.all([
     authPromise,
     pluginPromise,
@@ -161,6 +178,7 @@ export async function gatherCliInfo(options?: GatherCliInfoOptions): Promise<Cli
     npmPromise,
     import("./telemetry").then((m) => m.readTelemetryConfig()),
     import("./telemetry").then((m) => m.readTelemetryQueueDepth()),
+    skipBun ? Promise.resolve(undefined) : detectBunVersion(),
   ]);
   const configured = gatewayEntries.filter((e) => e.configuredForStali).length;
   const gatewaySummary = summarizeGateway(gatewayEntries);
@@ -176,7 +194,7 @@ export async function gatherCliInfo(options?: GatherCliInfoOptions): Promise<Cli
     version: VERSION,
     platform: `${process.platform} ${process.arch}`,
     nodeVersion: process.version,
-    bunVersion: skipBun ? undefined : detectBunVersion(),
+    bunVersion,
     installMode: installInfo.mode,
     installDetail: installInfo.detail,
     installVersion: installInfo.version,

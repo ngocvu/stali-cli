@@ -1,6 +1,7 @@
 import { SyncerResult } from "../../types";
 import { resolveStaliUrls, type StaliResolvedUrls } from "../../utils/stali-urls";
 import {
+  CorruptConfigError,
   patchJsoncFile,
   readTomlFileDetailed,
   writeTomlFile,
@@ -9,26 +10,6 @@ import { createTimestampBackup, listBackupsForFile, restoreFromBackup } from "..
 
 export interface PatchOptions {
   requireBackup?: boolean;
-}
-
-export class CorruptConfigError extends Error {
-  constructor(public readonly filePath: string) {
-    super(
-      `File cấu hình hỏng định dạng: ${filePath} — không ghi đè để tránh mất dữ liệu. ` +
-        `Sửa tay (hoặc sao lưu rồi xoá) file này rồi chạy lại.`
-    );
-    this.name = "CorruptConfigError";
-  }
-}
-
-export class CorruptTomlError extends Error {
-  constructor(public readonly filePath: string) {
-    super(
-      `File TOML hỏng định dạng: ${filePath} — không ghi đè để tránh mất dữ liệu. ` +
-        `Sửa tay (hoặc sao lưu rồi xoá) file này rồi chạy lại.`
-    );
-    this.name = "CorruptTomlError";
-  }
 }
 
 async function ensureBackup(
@@ -77,7 +58,7 @@ export async function restoreToolConfig(configPath: string): Promise<SyncerResul
 
 async function readTomlForWrite<T = any>(configPath: string): Promise<T> {
   const read = await readTomlFileDetailed<T>(configPath);
-  if (read.corrupt) throw new CorruptTomlError(configPath);
+  if (read.corrupt) throw new CorruptConfigError(configPath);
   return (read.data ?? ({} as T)) as T;
 }
 

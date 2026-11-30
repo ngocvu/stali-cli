@@ -76,8 +76,9 @@ export function upsertAiderKeys(
 async function readText(configPath: string): Promise<string> {
   try {
     return await fs.readFile(configPath, "utf-8");
-  } catch {
-    return "";
+  } catch (e: any) {
+    if (e?.code === "ENOENT") return "";
+    throw e;
   }
 }
 

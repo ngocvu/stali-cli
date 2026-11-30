@@ -339,24 +339,4 @@ export async function resetTool(toolId: string): Promise<SyncerResult> {
   }
 }
 
-export const TOOL_CONFIG_PATHS: Record<string, string> = {
-  claude: resolveHomePath("~/.claude/settings.json"),
-  codex: CODEX_CONFIG_PATH,
-  openclaw: OPENCLAW_CONFIG_PATH,
-  "deepseek-tui": DEEPSEEK_CONFIG_PATH,
-  qwen: QWEN_CONFIG_PATH,
-  opencode: OPENCODE_CONFIG_PATH,
-  kilo: KILO_CONFIG_PATH,
-  droid: DROID_CONFIG_PATH,
-  cline: CLINE_CONFIG_PATH,
-  roo: ROO_CONFIG_PATH,
-  "grok-build": GROK_CONFIG_PATH,
-  jcode: JCODE_CONFIG_PATH,
-  aider: AIDER_CONFIG_PATH,
-  crush: CRUSH_CONFIG_PATH,
-  goose: GOOSE_CONFIG_PATH,
-  continue: CONTINUE_CONFIG_PATH,
-  zed: ZED_CONFIG_PATH,
-};
-
 export { buildToolConfigPreview } from "./preview";

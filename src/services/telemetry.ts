@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { writeFileAtomic } from "../utils/file";
 import path from "path";
 import { getStaliHome } from "../constants/paths";
 import { VERSION } from "../version";
@@ -46,7 +47,7 @@ export async function writeTelemetryConfig(cfg: TelemetryConfig): Promise<string
   const home = getStaliHome();
   await fs.mkdir(home, { recursive: true });
   const file = configPath();
-  await fs.writeFile(
+  await writeFileAtomic(
     file,
     JSON.stringify(
       {
@@ -55,8 +56,7 @@ export async function writeTelemetryConfig(cfg: TelemetryConfig): Promise<string
       },
       null,
       2
-    ) + "\n",
-    "utf8"
+    ) + "\n"
   );
   return file;
 }
@@ -137,7 +137,7 @@ export async function flushTelemetryQueue(limit = 50): Promise<{ sent: number; r
   kept.push(...lines.slice(limit));
 
   if (kept.length === 0) await fs.unlink(file).catch(() => {});
-  else await fs.writeFile(file, `${kept.join("\n")}\n`, "utf8");
+  else await writeFileAtomic(file, `${kept.join("\n")}\n`);
 
   return { sent, remaining: kept.length };
 }

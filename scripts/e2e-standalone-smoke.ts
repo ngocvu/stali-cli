@@ -1,8 +1,5 @@
 #!/usr/bin/env bun
-/**
- * Smoke test cho standalone binary từ GitHub Release / build matrix.
- * Usage: STALI_STANDALONE_BIN=dist/stali-standalone-linux-x64 bun scripts/e2e-standalone-smoke.ts
- */
+
 import { spawnSync } from "child_process";
 import fs from "fs/promises";
 import { existsSync } from "fs";
@@ -26,7 +23,7 @@ function resolveBin(): string {
   try {
     if (existsSync(withExe)) return withExe;
   } catch {
-    /* ignore */
+    
   }
   return BIN;
 }

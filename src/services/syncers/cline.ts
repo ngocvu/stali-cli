@@ -1,6 +1,7 @@
 import path from "path";
 import { SyncerResult } from "../../types";
-import { restoreToolConfig, CorruptConfigError } from "./common";
+import { restoreToolConfig } from "./common";
+import { CorruptConfigError } from "../../utils/file";
 import { resolveToolConfigPath, clineDataDir } from "./paths";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";

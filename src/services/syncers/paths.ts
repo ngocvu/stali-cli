@@ -446,10 +446,3 @@ export async function resolveAllToolPaths(): Promise<ToolPathInfo[]> {
   }
   return out;
 }
-
-export async function resolveVscodeExtensionPath(
-  toolId: string
-): Promise<string | null> {
-  const hit = await findVscodeExtensionDir(toolId);
-  return hit?.dir ?? null;
-}

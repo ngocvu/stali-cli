@@ -24,6 +24,7 @@ const SUBCOMMANDS = [
   "plugins",
   "config",
   "check",
+  "verify",
   "backups",
   "info",
   "doctor",
@@ -237,7 +238,7 @@ ${tools.map((t) => `    '${t}'`).join("\n")}
             '--tools[Danh sách tool, cách nhau bởi dấu phẩy]' \\
             '--continue-on-error[Tiếp tục khi lỗi]' \\
             '--skip-advanced[Bỏ qua claude/codex]' \\
-            '--all-apps[Cả 13 tool]' \\
+            '--all-apps[Mọi tool hỗ trợ]' \\
             '--include-plugins[Đồng bộ plugin sau configure]' \\
             '--no-plugins[Bỏ qua plugin]'
           ;;
@@ -249,7 +250,7 @@ ${tools.map((t) => `    '${t}'`).join("\n")}
         check)
           _arguments \\
             '--strict[Yêu cầu tất cả tool/plugin OK]' \\
-            '--tools-only[Chỉ 13 tool]' \\
+            '--tools-only[Chỉ tool (bỏ plugin)]' \\
             '--plugins-only[Chỉ plugin]' \\
             '--json[Xuất JSON]'
           ;;
@@ -260,7 +261,7 @@ ${tools.map((t) => `    '${t}'`).join("\n")}
             '--tools-only[Chỉ tool]' \\
             '--fix[Tự sửa cấu hình]' \\
             '--strict[Exit 1 nếu chưa OK (CI)]' \\
-            '--all-apps[Với --fix: cả 13 tool]' \\
+            '--all-apps[Với --fix: mọi tool hỗ trợ]' \\
             '--installed-only[Với --fix: chỉ app phát hiện]' \\
             '--watch[Theo dõi liên tục]' \\
             '--notify[Desktop notify với --watch]' \\
@@ -288,7 +289,7 @@ ${tools.map((t) => `    '${t}'`).join("\n")}
             '--skip-configure[Chỉ lưu key]' \\
             '--include-plugins[Đồng bộ plugin]' \\
             '--no-plugins[Bỏ plugin]' \\
-            '--all-apps[Cả 13 tool]' \\
+            '--all-apps[Mọi tool hỗ trợ]' \\
             '--json[JSON output]'
           ;;
         status)
@@ -305,7 +306,7 @@ ${tools.map((t) => `    '${t}'`).join("\n")}
             '1:action:(scan plan auto install)' \\
             '--json[JSON output]' \\
             '--dry-run[Preview install]' \\
-            '--all[Cả 13 tool]' \\
+            '--all[Mọi tool hỗ trợ]' \\
             '--force[Ghi đè đã gateway]' \\
             '(-y --yes)'{-y,--yes}'[Chạy ngay, không banner — mặc định action=auto khi có key]' \\
             '(-m --model)'{-m,--model}'[Model]'
@@ -375,7 +376,7 @@ function fishCompletion(): string {
     "complete -c stali -n '__fish_seen_subcommand_from configure-all' -l tools",
     "complete -c stali -n '__fish_seen_subcommand_from configure-all' -l continue-on-error",
     "complete -c stali -n '__fish_seen_subcommand_from configure-all' -l skip-advanced",
-    "complete -c stali -n '__fish_seen_subcommand_from configure-all' -l all-apps -d 'Cả 13 tool'",
+    "complete -c stali -n '__fish_seen_subcommand_from configure-all' -l all-apps -d 'Mọi tool hỗ trợ'",
     "",
     "complete -c stali -n '__fish_seen_subcommand_from scan' -l json",
     "",
@@ -394,7 +395,7 @@ function fishCompletion(): string {
     "complete -c stali -n '__fish_seen_subcommand_from doctor' -l tools-only",
     "complete -c stali -n '__fish_seen_subcommand_from doctor' -l fix",
     "complete -c stali -n '__fish_seen_subcommand_from doctor' -l strict -d 'Exit 1 nếu chưa OK (CI)'",
-    "complete -c stali -n '__fish_seen_subcommand_from doctor' -l all-apps -d 'Với --fix: cả 13 tool'",
+    "complete -c stali -n '__fish_seen_subcommand_from doctor' -l all-apps -d 'Với --fix: mọi tool hỗ trợ'",
     "complete -c stali -n '__fish_seen_subcommand_from doctor' -l installed-only",
     "complete -c stali -n '__fish_seen_subcommand_from doctor' -l watch",
     "complete -c stali -n '__fish_seen_subcommand_from doctor' -l notify",

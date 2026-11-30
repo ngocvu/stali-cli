@@ -10,6 +10,7 @@ export const USER_VISIBLE_COMMANDS = new Set([
   "ready",
   "scan",
   "check",
+  "verify",
   "doctor",
   "gateway",
   "gw",
@@ -59,15 +60,6 @@ export function applyCommandVisibility(program: Command): void {
       setCommandHelpHidden(cmd, true);
     }
   }
-}
-
-export function printAdvancedHelpHint(): void {
-  console.log(
-    chalk.gray(
-      "\nLệnh nâng cao (configure, plugins, bench, …): STALI_HELP_FULL=1 stali --help\n" +
-        "Hoặc: stali help advanced\n"
-    )
-  );
 }
 
 export function formatCompactHelpFooter(): string {

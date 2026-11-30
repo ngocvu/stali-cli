@@ -127,7 +127,3 @@ export function Menu<T extends string>({
     </Box>
   );
 }
-
-export function itemsToGroups<T extends string>(items: MenuItem<T>[]): MenuGroup<T>[] {
-  return [{ items }];
-}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** In báo cáo kích thước shared runtime dist (sau build). */
+
 import fs from "fs";
 import path from "path";
 

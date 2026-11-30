@@ -13,6 +13,7 @@ export const STALI_SUBCOMMANDS = new Set([
   "plugins",
   "config",
   "check",
+  "verify",
   "backups",
   "info",
   "doctor",

@@ -24,7 +24,7 @@ export async function verifyDistChecksums(
 ): Promise<{ ok: boolean; checked: number; errors: string[] }> {
   const manifest = await loadChecksumManifest(installRoot);
   if (!manifest?.files) {
-    return { ok: true, checked: 0, errors: [] };
+    return { ok: false, checked: 0, errors: ["dist/checksums.json thiếu hoặc không hợp lệ"] };
   }
 
   const errors: string[] = [];
@@ -43,4 +43,17 @@ export async function verifyDistChecksums(
     }
   }
   return { ok: errors.length === 0, checked, errors };
+}
+
+export function parseSha256Sums(text: string, assetName: string): string | null {
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$/.exec(line.trim());
+    if (m && path.basename(m[2]) === assetName) return m[1].toLowerCase();
+  }
+  const single = /^([0-9a-fA-F]{64})\s*$/.exec(text.trim());
+  return single ? single[1].toLowerCase() : null;
+}
+
+export function sha256Hex(buf: Buffer): string {
+  return crypto.createHash("sha256").update(buf).digest("hex");
 }

@@ -75,12 +75,3 @@ export async function patchDeepSeekSettings(
 export async function resetDeepSeekSettings(): Promise<SyncerResult> {
   return restoreToolConfig(await deepseekPath());
 }
-
-export async function deepseekConfigExists(): Promise<boolean> {
-  try {
-    await fs.access(await deepseekPath());
-    return true;
-  } catch {
-    return false;
-  }
-}

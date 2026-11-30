@@ -26,7 +26,6 @@ import { loadPlugins, writePluginsExample, getPluginsPath } from "../services/pl
 import { resolveApiKey, resolveApiKeyOrDiscover } from "./context";
 import { runBackupsList } from "./backups";
 import { runPaths, runToolsList } from "./paths-cmd";
-import { resolveIncludePluginsFromHome } from "../utils/include-plugins";
 import { applyCommandVisibility, formatCompactHelpFooter } from "./help-format";
 
 async function runPluginsList(opts: { init?: boolean }) {
@@ -173,7 +172,7 @@ export function registerCommands(program: Command): void {
     .option("--quick", "Giống stali status (mặc định khi không --full/--json)")
     .option("--full", "Kiểm tra đầy đủ: auth validate + doctor (+ plugin)")
     .option("--strict", "Yêu cầu tất cả tool (và plugin nếu có) đã trỏ Stali")
-    .option("--tools-only", "Chỉ kiểm tra 13 tool (bỏ plugin)")
+    .option("--tools-only", "Chỉ kiểm tra tool (bỏ plugin)")
     .option("--plugins-only", "Chỉ kiểm tra plugin (~/.stali/plugins.json)")
     .option("--json", "Xuất JSON")
     .action(async (opts: {
@@ -213,11 +212,12 @@ export function registerCommands(program: Command): void {
 
   program
     .command("setup")
+    .alias("onboard")
     .description("Cài Stali API nhanh nhất: auth + gateway auto + kiểm tra (khuyến nghị)")
     .option("-k, --key <token>", "Stali API key (sk-stali-...)")
     .option("--include-plugins", "Đồng bộ plugin nếu có plugins.json")
     .option("--no-plugins", "Bỏ qua plugin")
-    .option("--all-apps", "Cài gateway cả 13 tool (không chỉ app đang dùng)")
+    .option("--all-apps", "Cài gateway mọi tool hỗ trợ (không chỉ app đang dùng)")
     .option("--skip-configure", "Chỉ lưu API key")
     .option("--json", "JSON output (CI/script)")
     .option("--dry-run", "Quét và xem trước, không ghi file nào")
@@ -237,46 +237,6 @@ export function registerCommands(program: Command): void {
       process.exit(await runSetupCommand(apiKey, setupCommandArgs(opts)));
     });
 
-  const onboardOpts = {
-    key: { flags: "-k, --key <token>", description: "Stali API key (sk-stali-...)" },
-    includePlugins: { flags: "--include-plugins", description: "Đồng bộ plugin nếu có plugins.json" },
-    noPlugins: { flags: "--no-plugins", description: "Bỏ qua plugin" },
-    allApps: { flags: "--all-apps", description: "Cài gateway cả 13 tool" },
-    skipConfigure: { flags: "--skip-configure", description: "Chỉ lưu API key" },
-    json: { flags: "--json", description: "JSON output (CI/script)" },
-    dryRun: { flags: "--dry-run", description: "Quét và xem trước, không ghi file nào" },
-    yes: { flags: "-y, --yes", description: "Không in bảng quét trước khi nối (CI/script)" },
-    force: { flags: "--force", description: "Nối lại cả tool đã trỏ Stali (đổi key)" },
-  };
-
-  program
-    .command("onboard")
-    .description("Alias stali setup — onboarding user nhanh")
-    .option(onboardOpts.key.flags, onboardOpts.key.description)
-    .option(onboardOpts.includePlugins.flags, onboardOpts.includePlugins.description)
-    .option(onboardOpts.noPlugins.flags, onboardOpts.noPlugins.description)
-    .option(onboardOpts.allApps.flags, onboardOpts.allApps.description)
-    .option(onboardOpts.skipConfigure.flags, onboardOpts.skipConfigure.description)
-    .option(onboardOpts.json.flags, onboardOpts.json.description)
-    .option(onboardOpts.dryRun.flags, onboardOpts.dryRun.description)
-    .option(onboardOpts.yes.flags, onboardOpts.yes.description)
-    .option(onboardOpts.force.flags, onboardOpts.force.description)
-    .option("--only <tools>", "Chỉ nối các tool này (phân tách bằng dấu phẩy)", parseToolList)
-    .option("--skip <tools>", "Bỏ qua các tool này (phân tách bằng dấu phẩy)", parseToolList)
-    .action(async (opts: SetupCliOptions) => {
-      const globals = program.opts<{ key?: string }>();
-      const apiKey = await resolveApiKeyOrDiscover(opts.key || globals.key);
-      if (!apiKey?.trim()) {
-        console.error(chalk.red(`❌ ${t("missing_key")}`));
-        console.log(chalk.cyan(`\nVí dụ: stali onboard -k sk-stali-...\n${STALI_DASHBOARD_KEYS_URL}\n`));
-        process.exit(1);
-      }
-      const { runSetupCommand } = await import("../services/setup-cli");
-      process.exit(
-        await runSetupCommand(apiKey, { ...setupCommandArgs(opts), title: "⚡ STALI ONBOARD" })
-      );
-    });
-
   program
     .command("user")
     .description("Hướng dẫn nhanh cho user (không phải admin)")
@@ -288,18 +248,8 @@ export function registerCommands(program: Command): void {
 
   program
     .command("status")
+    .alias("ready")
     .description("Trạng thái setup nhanh (auth + gateway) — không cần wizard")
-    .option("--json", "JSON output")
-    .option("--online", "Validate API key qua mạng")
-    .action(async (opts: { json?: boolean; online?: boolean }) => {
-      const { runUserStatus } = await import("../services/status-cli");
-      const code = await runUserStatus({ json: opts.json, validateAuth: opts.online });
-      process.exit(code);
-    });
-
-  program
-    .command("ready")
-    .description("Alias của stali status — API đã sẵn sàng chưa?")
     .option("--json", "JSON output")
     .option("--online", "Validate API key qua mạng")
     .action(async (opts: { json?: boolean; online?: boolean }) => {
@@ -307,7 +257,7 @@ export function registerCommands(program: Command): void {
       const code = await runUserStatus({
         json: opts.json,
         validateAuth: opts.online,
-        command: "ready",
+        command: process.argv.slice(2).includes("ready") ? "ready" : "status",
       });
       process.exit(code);
     });
@@ -345,7 +295,7 @@ export function registerCommands(program: Command): void {
     .option("--skip-completion", "Bỏ qua cài shell completion (bash/fish/zsh)")
     .option("--skip-cli-check", "Bỏ qua kiểm tra phiên bản stali-cli")
     .option("--upgrade-cli", "Nâng cấp stali-cli qua npm nếu có bản mới")
-    .option("--all-apps", "Configure cả 13 tool (bỏ qua quét app đang dùng)")
+    .option("--all-apps", "Configure mọi tool hỗ trợ (bỏ qua quét app đang dùng)")
     .option("-y, --yes", "Gateway không in banner kế hoạch (CI/script)")
     .action(async (opts: {
       key?: string;
@@ -503,18 +453,6 @@ export function registerCommands(program: Command): void {
       }
       console.log(chalk.gray("Cập nhật ~/.stali/plugins.json rồi: stali plugins sync\n"));
       process.exit(0);
-    });
-
-  pluginsCmd
-    .command("doctor")
-    .description("(đã gỡ v3.2) dùng: stali doctor --plugins-only")
-    .option("--json", "deprecated")
-    .action(async () => {
-      console.error(
-        chalk.red("\n✖ plugins doctor đã gỡ trong v3.2\n") +
-          chalk.cyan("  → stali doctor --plugins-only [--json]\n")
-      );
-      process.exit(2);
     });
 
   const configCmd = program
@@ -817,7 +755,7 @@ export function registerCommands(program: Command): void {
 
   program
     .command("paths")
-    .description("Thư mục ~/.stali; thêm --tools để xem đường dẫn config THẬT của 13 tool")
+    .description("Thư mục ~/.stali; thêm --tools để xem đường dẫn config THẬT của mọi tool")
     .option("--tools", "In đường dẫn cấu hình thật của từng tool kèm mức tin cậy")
     .option("--json", "JSON output (dùng với --tools)")
     .action(async (opts: { tools?: boolean; json?: boolean }) => {
@@ -831,7 +769,7 @@ export function registerCommands(program: Command): void {
 
   program
     .command("tools")
-    .description("Liệt kê 13 công cụ AI và file config tương ứng")
+    .description("Liệt kê mọi công cụ AI và file config tương ứng")
     .action(async () => {
       await runToolsList();
       process.exit(0);
@@ -878,13 +816,13 @@ export function registerCommands(program: Command): void {
     .option("--fix", "Tự cấu hình lại tool chưa trỏ Stali")
     .option("--dry-run", "Với --fix: chỉ liệt kê, không ghi file")
     .option("--force", "Với --fix: cấu hình lại cả tool đã OK")
-    .option("--all-apps", "Với --fix: cả 13 tool (mặc định chỉ app đã phát hiện)")
+    .option("--all-apps", "Với --fix: mọi tool hỗ trợ (mặc định chỉ app đã phát hiện)")
     .option("--installed-only", "Với --fix: chỉ app đã phát hiện (mặc định khi --fix)")
     .option("--tools <list>", "Với --fix: chỉ các tool (cách nhau bởi dấu phẩy)")
     .option("--ids <list>", "Với --plugins-only --fix: chỉ các plugin id (cách nhau bởi dấu phẩy)")
     .option("-m, --model <model>", "Với --fix: model áp dụng")
     .option("--plugins-only", "Chỉ kiểm tra plugin (~/.stali/plugins.json)")
-    .option("--tools-only", "Chỉ kiểm tra 13 tool (bỏ qua plugin)")
+    .option("--tools-only", "Chỉ kiểm tra tool (bỏ qua plugin)")
     .option("--strict", "Exit 1 nếu còn app/plugin chưa trỏ Stali (CI gate)")
     .option("--watch", "Theo dõi liên tục (Ctrl+C thoát)")
     .option("--notify", "Với --watch: chuông + desktop notify khi thay đổi")
@@ -976,7 +914,7 @@ export function registerCommands(program: Command): void {
     .argument("[action]", "scan | plan | auto | install (mặc định: auto nếu đã có key)")
     .option("--json", "JSON output (scan | plan | install)")
     .option("--dry-run", "Với install: preview, không ghi file")
-    .option("--all", "Cài gateway cho cả 13 tool (bỏ qua quét)")
+    .option("--all", "Cài gateway cho mọi tool hỗ trợ (bỏ qua quét)")
     .option("--force", "Cài lại cả tool đã trỏ Stali")
     .option("-m, --model <model>", "Model áp dụng khi install")
     .option("--continue-on-error", "Tiếp tục khi một tool lỗi")
@@ -1331,14 +1269,14 @@ export function registerCommands(program: Command): void {
 
   program
     .command("configure-all")
-    .description("Cấu hình hàng loạt nhiều công cụ AI (mặc định 11 tool, bỏ claude/codex)")
+    .description("Alias của gateway install: nối nhiều app AI vào Stali")
     .option("-m, --model <model>", "Model áp dụng cho tất cả tool (mặc định: theo protocol từng tool)")
     .option("--tools <list>", "Danh sách tool cách nhau bởi dấu phẩy (vd: openclaw,cline,codex)")
     .option("--dry-run", "Xem preview, không ghi file")
     .option("--continue-on-error", "Tiếp tục khi một tool lỗi")
-    .option("--skip-advanced", "Bỏ qua claude/codex (mặc định bật khi không chỉ định --tools)")
-    .option("--all-apps", "Cả 13 tool (mặc định chỉ app đã phát hiện)")
-    .option("--installed-only", "Chỉ app đã phát hiện (mặc định khi không có --tools)")
+    .option("--skip-advanced", "Giữ để tương thích, không còn tác dụng")
+    .option("--all-apps", "Mọi tool hỗ trợ (mặc định chỉ app đã phát hiện)")
+    .option("--installed-only", "Giữ để tương thích, không còn tác dụng")
     .option("--include-plugins", "Đồng bộ plugin (mặc định: bật nếu plugins.json có entry)")
     .option("--no-plugins", "Bỏ qua plugin")
     .action(
@@ -1347,9 +1285,7 @@ export function registerCommands(program: Command): void {
         tools?: string;
         dryRun?: boolean;
         continueOnError?: boolean;
-        skipAdvanced?: boolean;
         allApps?: boolean;
-        installedOnly?: boolean;
         includePlugins?: boolean;
         noPlugins?: boolean;
       }) => {
@@ -1359,55 +1295,20 @@ export function registerCommands(program: Command): void {
           console.error(chalk.red("❌ Thiếu API key. Dùng -k hoặc lưu token qua wizard trước."));
           process.exit(1);
         }
-
-        const toolInputs = opts.tools
-          ? opts.tools.split(",").map((t) => t.trim()).filter(Boolean)
-          : undefined;
-        const skipAdvanced = toolInputs ? false : opts.skipAdvanced !== false;
-        const cfg = await loadStaliConfig();
-        const includePlugins = await resolveIncludePluginsFromHome({
-          includePlugins: opts.includePlugins,
-          noPlugins: opts.noPlugins,
-        });
-
-        const { runConfigureBatch } = await import("../services/configure-batch");
-        const { items, allOk } = await runConfigureBatch({
-          apiKey,
-          model: opts.model,
-          baseUrl: cfg?.baseUrl,
-          toolInputs,
-          dryRun: opts.dryRun,
-          continueOnError: opts.continueOnError,
-          skipAdvanced,
-          includePlugins,
-          installedOnly: toolInputs ? false : !opts.allApps,
-        });
-
-        if (opts.dryRun) {
-          console.log(chalk.bold.cyan("\n🔍 Dry-run configure-all\n"));
-          for (const item of items) {
-            const icon = item.success ? chalk.green("✓") : chalk.red("✗");
-            console.log(`${icon} ${chalk.white(item.toolName || item.toolId)} — ${item.message}`);
-            if (item.preview) {
-              console.log(chalk.gray(JSON.stringify(item.preview, null, 2).slice(0, 400) + "…"));
-            }
-          }
-          console.log(chalk.gray("\n(Không ghi file — bỏ --dry-run để áp dụng)\n"));
-          process.exit(allOk ? 0 : 1);
-        }
-
-        console.log(chalk.bold.cyan("\n⚙️  CONFIGURE-ALL\n"));
-        let ok = 0;
-        for (const item of items) {
-          const icon = item.success ? chalk.green("✓") : chalk.red("✗");
-          if (item.success) ok++;
-          console.log(`${icon} ${chalk.white(item.toolName)} — ${item.message}`);
-          if (item.configPath) console.log(chalk.gray(`   ${item.configPath}`));
-        }
-        console.log(
-          chalk.green(`\n✅ Thành công: ${ok}/${items.length}\n`)
+        const { runGatewayCommand } = await import("./gateway-cmd");
+        await runGatewayCommand(
+          "install",
+          {
+            model: opts.model,
+            dryRun: opts.dryRun,
+            continueOnError: opts.continueOnError,
+            includePlugins: opts.includePlugins,
+            noPlugins: opts.noPlugins,
+            all: opts.allApps,
+            only: opts.tools ? parseToolList(opts.tools) : undefined,
+          },
+          apiKey
         );
-        process.exit(allOk ? 0 : 1);
       }
     );
 

@@ -6,11 +6,13 @@ import {
   getStaliBinDir,
   getStaliCliInstallDir,
 } from "../constants/paths";
-import { verifyDistChecksums } from "./checksum-verify";
+import { verifyDistChecksums, parseSha256Sums, sha256Hex } from "./checksum-verify";
+import { fetchReleaseAssets } from "./github-release";
 import {
   detectInstallMode,
   resolveStandaloneDownloadUrl,
   resolveStandaloneAssetName,
+  pickStandaloneAsset,
   writeInstallModeMarker,
 } from "./install-mode";
 import { resolveUpdateChannelResolved, type UpdateChannel } from "./update-channel";
@@ -75,9 +77,23 @@ async function fetchZipTo(installRoot: string, repo: string, branch: string) {
     const folder = entries.find((e) => e.isDirectory() && e.name.startsWith("stali-cli"));
     if (!folder) throw new Error("Unexpected zip layout");
 
-    await fs.rm(installRoot, { recursive: true, force: true });
     await fs.mkdir(path.dirname(installRoot), { recursive: true });
-    await fs.rename(path.join(extractDir, folder.name), installRoot);
+    const oldRoot = `${installRoot}.old`;
+    await fs.rm(oldRoot, { recursive: true, force: true });
+    let hadOld = true;
+    try {
+      await fs.rename(installRoot, oldRoot);
+    } catch (e: any) {
+      if (e?.code !== "ENOENT") throw e;
+      hadOld = false;
+    }
+    try {
+      await fs.rename(path.join(extractDir, folder.name), installRoot);
+    } catch (e) {
+      if (hadOld) await fs.rename(oldRoot, installRoot);
+      throw e;
+    }
+    if (hadOld) await fs.rm(oldRoot, { recursive: true, force: true });
   } finally {
     await fs.rm(stage, { recursive: true, force: true });
   }
@@ -162,13 +178,33 @@ async function updateStandaloneInstall(
 ): Promise<SelfUpdateResult> {
   const binPath = path.join(getStaliBinDir(), "stali");
   const assetName = resolveStandaloneAssetName();
-  const resolved = await resolveStandaloneDownloadUrl(tag);
+  const assets = await fetchReleaseAssets(tag);
+  const resolved = pickStandaloneAsset(assets);
   if (!resolved) {
     return {
       success: false,
       message: "Không tìm thấy standalone binary trên GitHub Release",
       error: `Thiếu asset ${assetName} (tag ${tag})`,
     };
+  }
+  const sumsAsset =
+    assets.find((a) => a.name === `${resolved.name}.sha256`) ||
+    assets.find((a) => /^(sha256sums|checksums)(\.txt)?$/i.test(a.name));
+  if (!sumsAsset) {
+    return {
+      success: false,
+      message: "Release không có file checksum — từ chối ghi đè binary chưa xác minh",
+      error: "Cài lại bằng npm hoặc installer chính thức: npm i -g stali-cli",
+    };
+  }
+
+  const sumsRes = await fetch(sumsAsset.url, { signal: AbortSignal.timeout(30_000) });
+  if (!sumsRes.ok) {
+    return { success: false, message: "Tải checksum thất bại", error: `HTTP ${sumsRes.status}` };
+  }
+  const expected = parseSha256Sums(await sumsRes.text(), resolved.name);
+  if (!expected) {
+    return { success: false, message: "File checksum không chứa asset này", error: resolved.name };
   }
 
   const res = await fetch(resolved.url, { signal: AbortSignal.timeout(120_000) });
@@ -181,23 +217,43 @@ async function updateStandaloneInstall(
   }
 
   const buf = Buffer.from(await res.arrayBuffer());
+  if (sha256Hex(buf) !== expected) {
+    return {
+      success: false,
+      message: "Checksum standalone không khớp — hủy cập nhật",
+      error: resolved.name,
+    };
+  }
+
   await fs.mkdir(getStaliBinDir(), { recursive: true });
   const backup = `${binPath}.bak`;
+  let hadBin = true;
   try {
     await fs.copyFile(binPath, backup);
-  } catch {
-    
+  } catch (e: any) {
+    if (e?.code !== "ENOENT") {
+      return { success: false, message: "Không tạo được backup binary — hủy cập nhật", error: e?.message };
+    }
+    hadBin = false;
   }
-  await fs.writeFile(binPath, buf, { mode: 0o755 });
+  const staged = `${binPath}.new`;
+  try {
+    await fs.writeFile(staged, buf, { mode: 0o755 });
+    await fs.rename(staged, binPath);
+  } catch (e: any) {
+    await fs.rm(staged, { force: true }).catch(() => {});
+    if (hadBin) await fs.copyFile(backup, binPath).catch(() => {});
+    return { success: false, message: "Ghi binary mới thất bại", error: e?.message };
+  }
   await writeInstallModeMarker({
     mode: "standalone",
     version: tag,
-    asset: resolved.assetName,
+    asset: resolved.name,
   });
 
   return {
     success: true,
-    message: `Đã cập nhật standalone (${channelCfg.label}) → ${resolved.assetName}`,
+    message: `Đã cập nhật standalone (${channelCfg.label}) → ${resolved.name}`,
     installDir: getStaliBinDir(),
   };
 }

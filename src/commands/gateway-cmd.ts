@@ -63,7 +63,8 @@ export async function runGatewayCommand(
       });
       const ok = result.install ? result.install.allOk : true;
       process.exit(ok ? 0 : 1);
-    } catch {
+    } catch (err) {
+      console.error(chalk.red(`❌ ${err instanceof Error ? err.message : String(err)}`));
       process.exit(1);
     }
   }

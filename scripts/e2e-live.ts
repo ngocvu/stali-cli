@@ -1,10 +1,5 @@
 #!/usr/bin/env bun
-/**
- * Live E2E — cần STALI_E2E_KEY (sk-stali-...) trỏ api.stali.vn.
- * Không phụ thuộc parent repo api.stali.vn.
- *
- * Usage: STALI_E2E_KEY=sk-stali-... bun scripts/e2e-live.ts
- */
+
 import { spawnSync } from "child_process";
 import fs from "fs/promises";
 import path from "path";

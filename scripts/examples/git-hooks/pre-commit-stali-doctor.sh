@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Mẫu git pre-commit — kiểm tra gateway Stali (cần stali-cli trong PATH).
-# Cài: cp scripts/examples/git-hooks/pre-commit-stali-doctor.sh .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+
 set -euo pipefail
 
 if ! command -v stali >/dev/null 2>&1; then

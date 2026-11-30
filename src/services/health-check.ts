@@ -1,7 +1,7 @@
 import { authStatus } from "./auth-cli";
 import { runDoctorScan } from "./syncers";
 import { runPluginsDoctor } from "./plugin-doctor";
-import { discoverInstalledTools } from "./tool-discovery";
+import { discoverInstalledTools, type DiscoveryScanContext } from "./tool-discovery";
 import { summarizeGatewayPending } from "./gateway-summary";
 
 export type HealthCheckScope = "full" | "tools" | "plugins";
@@ -12,6 +12,8 @@ export interface HealthCheckOptions {
   pluginsOnly?: boolean;
 
   authLocalOnly?: boolean;
+
+  ctx?: DiscoveryScanContext;
 }
 
 export interface HealthCheckResult {
@@ -92,7 +94,7 @@ export async function runHealthCheck(
       const missing = doctorScan.filter((d) => !d.configuredForStali).map((d) => d.toolId);
       messages.push(`Chưa OK: ${missing.join(", ")}`);
     }
-    const discovery = await discoverInstalledTools({ health: doctorScan });
+    const discovery = await discoverInstalledTools({ health: doctorScan, ctx: options.ctx });
     gatewaySummary = summarizeGatewayPending(discovery);
     if (gatewaySummary.pendingGatewayCount > 0) {
       messages.push(`Gateway chờ: ${gatewaySummary.pendingGateway.join(", ")}`);

@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-/**
- * npm postinstall — prebuilt dist, không build. Ghi install-mode npm-global.
- */
+
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -26,20 +24,18 @@ try {
   };
   fs.writeFileSync(path.join(home, "install-mode.json"), JSON.stringify(marker, null, 2) + "\n");
 } catch {
-  /* non-fatal */
+  
 }
 
 if (process.env.STALI_POSTINSTALL_QUIET === "1" || process.env.CI === "true") {
   process.exit(0);
 }
 
-// Dev checkout (bun install) — không spam; chỉ hiện khi cài từ npm registry
 const isDevCheckout = fs.existsSync(path.join(root, "src", "index.ts"));
 if (isDevCheckout && process.env.FORCE_STALI_POSTINSTALL !== "1") {
   process.exit(0);
 }
 
-// Gợi ý ngắn sau cài npm (không spam fund/audit — package không có runtime deps)
 process.stderr.write(
   `\n✅ stali-cli v${version} (prebuilt, 0 npm deps)\n` +
     "   stali -k sk-stali-...        # nhanh nhất: auth + gateway + check\n" +

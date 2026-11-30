@@ -5,6 +5,7 @@ import type { ValidateResult } from "./api";
 import { runConfigureBatch, type ConfigureBatchItem } from "./configure-batch";
 import {
   discoverInstalledTools,
+  type DiscoveryScanContext,
   formatDiscoverySignal,
   type ToolDiscoveryEntry,
 } from "./tool-discovery";
@@ -40,6 +41,8 @@ export interface GatewayInstallOptions {
   discovery?: ToolDiscoveryEntry[];
 
   prefetchedValidation?: ValidateResult;
+
+  ctx?: DiscoveryScanContext;
 }
 
 export interface GatewayPlanOptions {
@@ -309,7 +312,8 @@ function printUnknown(unknown: string[] | undefined): void {
 
 export async function runGatewayAuto(opts: GatewayAutoOptions): Promise<GatewayAutoResult> {
   const planOpts = { all: opts.all, force: opts.force, only: opts.only, skip: opts.skip };
-  const discovery = opts.discovery ?? (await discoverInstalledTools());
+  const ctx = opts.ctx;
+  const discovery = opts.discovery ?? (await discoverInstalledTools({ ctx }));
   const plan = buildGatewayPlan(discovery, planOpts);
   const baseUrl = opts.baseUrl ?? (await loadStaliConfig())?.baseUrl;
   const quiet = Boolean(opts.json || opts.silent);
@@ -364,7 +368,7 @@ export async function runGatewayAuto(opts: GatewayAutoOptions): Promise<GatewayA
   let verify: GatewayVerifyItem[] | undefined;
   let after: ToolDiscoveryEntry[] | undefined;
   if (!opts.dryRun) {
-    after = await discoverInstalledTools();
+    after = await discoverInstalledTools({ ctx });
     verify = plan.targets.map((id) => {
       const before = toolStateOf(discovery.find((d) => d.toolId === id)!);
       const entry = after!.find((d) => d.toolId === id);

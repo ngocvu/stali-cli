@@ -1,4 +1,5 @@
 import chalk from "chalk";
+import type { StaliModel } from "../types";
 import { loadStaliConfig } from "./config";
 import { discoverStaliKey } from "./key-discovery";
 import { resolveStaliUrls } from "../utils/stali-urls";
@@ -26,6 +27,7 @@ export async function verifyConfiguration(opts?: {
   apiKey?: string;
   baseUrl?: string;
   toolId?: string;
+  prefetchedModels?: StaliModel[];
 }): Promise<VerifyResult> {
   const cfg = await loadStaliConfig();
   let apiKey = opts?.apiKey?.trim() || cfg?.apiKey?.trim() || "";
@@ -52,7 +54,9 @@ export async function verifyConfiguration(opts?: {
     };
   }
 
-  const catalog = await loadModelCatalog({ apiKey, baseUrl, force: true });
+  const catalog = opts?.prefetchedModels?.length
+    ? { models: opts.prefetchedModels, apiDefault: "", fetchedAt: Date.now() }
+    : await loadModelCatalog({ apiKey, baseUrl, force: true });
   const keyValid = catalog.models.length > 0 && !catalog.error;
 
   const scan = await runDoctorScan({ bypassCache: true });

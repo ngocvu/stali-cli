@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { buildToolEnvEntries, renderEnvExport } from "../services/export-env";
-import { SUPPORTED_TOOLS } from "../constants/tools";
-import { resolveDoctorFixTargets } from "../services/doctor-fix";
 
 describe("buildToolEnvEntries", () => {
   test("claude có ANTHROPIC_*", () => {
@@ -34,34 +32,5 @@ describe("renderEnvExport", () => {
   test("powershell format", () => {
     const out = renderEnvExport("claude", "sk-stali-abc", "claude-fable-5", "powershell");
     expect(out).toContain("$env:ANTHROPIC_AUTH_TOKEN=");
-  });
-});
-
-describe("resolveDoctorFixTargets", () => {
-  test("mặc định chỉ tool chưa OK", () => {
-    const statuses = [
-      { toolId: "claude", configuredForStali: true },
-      { toolId: "openclaw", configuredForStali: false },
-    ] as any[];
-    const targets = resolveDoctorFixTargets(undefined, statuses, false);
-    expect(targets).toContain("openclaw");
-    expect(targets).not.toContain("claude");
-  });
-
-  test("force gồm tất cả", () => {
-    const statuses = [
-      { toolId: "claude", configuredForStali: true },
-    ] as any[];
-    const targets = resolveDoctorFixTargets(undefined, statuses, true);
-    expect(targets.length).toBe(SUPPORTED_TOOLS.length);
-  });
-
-  test("installed-only lọc theo danh sách phát hiện", () => {
-    const statuses = [
-      { toolId: "claude", configuredForStali: false },
-      { toolId: "openclaw", configuredForStali: false },
-    ] as any[];
-    const targets = resolveDoctorFixTargets(undefined, statuses, false, ["openclaw"]);
-    expect(targets).toEqual(["openclaw"]);
   });
 });

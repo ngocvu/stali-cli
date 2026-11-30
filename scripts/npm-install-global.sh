@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cài nhanh stali-cli từ npm (prebuilt dist — không cần Bun build)
+
 set -euo pipefail
 
 VERSION="${STALI_CLI_VERSION:-latest}"
