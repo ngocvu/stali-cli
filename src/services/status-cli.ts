@@ -6,7 +6,7 @@ import { formatUserStatusJson, type StatusCommand } from "./status-json";
 export interface StatusDisplayOptions {
   json?: boolean;
   validateAuth?: boolean;
-  /** `ready` đổi tiêu đề human + field `command` trong JSON */
+
   command?: StatusCommand;
 }
 

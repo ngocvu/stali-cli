@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { writeFileAtomic } from "../utils/file";
 import path from "path";
 import { getStaliHome } from "../constants/paths";
 import { VERSION } from "../version";
@@ -46,7 +47,7 @@ export async function writeTelemetryConfig(cfg: TelemetryConfig): Promise<string
   const home = getStaliHome();
   await fs.mkdir(home, { recursive: true });
   const file = configPath();
-  await fs.writeFile(
+  await writeFileAtomic(
     file,
     JSON.stringify(
       {
@@ -55,8 +56,7 @@ export async function writeTelemetryConfig(cfg: TelemetryConfig): Promise<string
       },
       null,
       2
-    ) + "\n",
-    "utf8"
+    ) + "\n"
   );
   return file;
 }
@@ -107,7 +107,6 @@ async function enqueueTelemetryPayload(payload: TelemetryPayload): Promise<void>
   await fs.appendFile(queuePath(), `${JSON.stringify(payload)}\n`, "utf8");
 }
 
-/** Gửi lại event trong queue (tối đa 50 dòng/lần). */
 export async function flushTelemetryQueue(limit = 50): Promise<{ sent: number; remaining: number }> {
   const file = queuePath();
   let raw = "";
@@ -132,13 +131,13 @@ export async function flushTelemetryQueue(limit = 50): Promise<{ sent: number; r
       if (ok) sent += 1;
       else kept.push(line);
     } catch {
-      /* drop malformed */
+      
     }
   }
   kept.push(...lines.slice(limit));
 
   if (kept.length === 0) await fs.unlink(file).catch(() => {});
-  else await fs.writeFile(file, `${kept.join("\n")}\n`, "utf8");
+  else await writeFileAtomic(file, `${kept.join("\n")}\n`);
 
   return { sent, remaining: kept.length };
 }
@@ -152,15 +151,6 @@ export async function readTelemetryQueueDepth(): Promise<number> {
   }
 }
 
-/**
- * Gửi telemetry cho một lệnh — KHÔNG được chặn lệnh của người dùng.
- *
- * Trước đây hàm này `await` toàn bộ (flush queue + POST, retry 3 lần ×
- * timeout 2,5s). Cài mới: chưa opt-in nên thoát sớm — nhưng khi đã bật
- * telemetry mà mạng chậm/chặn, MỌI lệnh `stali` bị treo thêm tới ~10s.
- * Giờ chỉ ghi vào queue (local, nhanh) rồi gửi nền; tắt tiến trình không
- * cần chờ mạng.
- */
 export function recordCliTelemetry(command: string): void {
   if (process.env.STALI_TELEMETRY === "0") return;
   if (process.env.STALI_TELEMETRY_SYNC === "1") {
@@ -183,12 +173,11 @@ export function recordCliTelemetry(command: string): void {
       };
       await enqueueTelemetryPayload(body);
     } catch {
-      /* telemetry không bao giờ được làm hỏng lệnh */
+      
     }
   })();
 }
 
-/** Bản chờ-đồng-bộ (dùng cho `stali telemetry flush` hoặc test). */
 export async function recordCliTelemetrySync(command: string): Promise<void> {
   if (process.env.STALI_TELEMETRY === "0") return;
   if (SKIP_COMMANDS.has(command)) return;

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { hasIdeExtensionFromIndex, buildDiscoveryScanContext } from "./tool-discovery";
 
-// Re-export internal via buildDiscoveryScanContext test
 describe("tool-discovery perf helpers", () => {
   test("buildDiscoveryScanContext returns sets", async () => {
     const ctx = await buildDiscoveryScanContext();

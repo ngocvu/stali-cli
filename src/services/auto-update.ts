@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { writeFileAtomic } from "../utils/file";
 import { existsSync } from "fs";
 import os from "os";
 import path from "path";
@@ -63,7 +64,6 @@ export function getTaskSchedulerStatus(): TaskSchedulerStatus {
   return { installed: r.status === 0, taskName };
 }
 
-/** Resolve stali executable for scheduled tasks (Windows/Linux/macOS). */
 export function resolveStaliExecutableForScheduler(): string {
   if (process.platform === "win32") {
     const candidates = [
@@ -87,7 +87,6 @@ export function resolveStaliExecutableForScheduler(): string {
   return stali;
 }
 
-/** Windows Task Scheduler — daily 04:00 `stali update`. */
 export async function installAutoUpdateTaskScheduler(channel = "stable"): Promise<{
   ok: boolean;
   message: string;
@@ -177,11 +176,6 @@ function launchctlUnload(plistPath: string): void {
   spawnSync("launchctl", ["unload", "-w", plistPath], { encoding: "utf8" });
 }
 
-/**
- * Escape ký tự đặc biệt XML trước khi nhúng đường dẫn vào plist.
- * Tên user trên macOS có thể chứa `&` hoặc `<` (ví dụ thư mục Home có `&`)
- * → plist hỏng, launchd không load được, thậm chí chèn được key lạ vào plist.
- */
 function xmlEscape(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -191,7 +185,6 @@ function xmlEscape(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-/** macOS LaunchAgent — daily 04:00 `stali update`. */
 export async function installAutoUpdateLaunchd(channel = "stable"): Promise<{
   ok: boolean;
   message: string;
@@ -264,7 +257,6 @@ export async function uninstallAutoUpdateLaunchd(): Promise<{ ok: boolean; messa
   return { ok: true, message: "Đã gỡ LaunchAgent auto-update" };
 }
 
-/** Cài cron 04:00 hàng ngày — `stali update` (ưu tiên standalone). */
 export async function installAutoUpdateCron(channel = "stable"): Promise<{
   ok: boolean;
   message: string;
@@ -280,7 +272,7 @@ export async function installAutoUpdateCron(channel = "stable"): Promise<{
   const stali = path.join(getStaliBinDir(), "stali");
   const logPath = path.join(getStaliHome(), LOG_FILE);
   await fs.mkdir(getStaliHome(), { recursive: true });
-  // Bọc nháy đơn cho đường dẫn (an toàn cả khi HOME có khoảng trắng/ký tự lạ).
+
   const q = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
   const cronLine = `0 4 * * * ${q(stali)} update --channel ${q(channel)} >> ${q(logPath)} 2>&1 # ${CRON_MARKER}`;
 
@@ -336,11 +328,11 @@ export async function writeAutoUpdateConfig(partial: AutoUpdateConfig): Promise<
   try {
     prev = JSON.parse(await fs.readFile(file, "utf8")) as AutoUpdateConfig;
   } catch {
-    /* new */
+    
   }
   const next = { ...prev, ...partial, updatedAt: new Date().toISOString() };
   await fs.mkdir(getStaliHome(), { recursive: true });
-  await fs.writeFile(file, JSON.stringify(next, null, 2) + "\n", "utf8");
+  await writeFileAtomic(file, JSON.stringify(next, null, 2) + "\n");
 }
 
 export async function readAutoUpdateConfig(): Promise<AutoUpdateConfig | null> {
@@ -362,7 +354,6 @@ export function getSystemdTimerStatus(): SystemdTimerStatus {
   return { installed: existsSync(servicePath), unitDir };
 }
 
-/** systemd user timer 04:00 — thay cron trên Linux có systemd. */
 export async function installAutoUpdateSystemd(channel = "stable"): Promise<{
   ok: boolean;
   message: string;

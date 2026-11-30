@@ -10,13 +10,14 @@ export interface GatewayPlanJsonInput {
     installed: number;
     configured: number;
     pending: number;
+    broken?: number;
+    manual?: number;
   };
   targets: string[];
   skipped: Array<{ toolId: string; toolName: string; reason: string }>;
   tools: ToolDiscoveryEntry[];
 }
 
-/** JSON thống nhất cho `stali scan --json` và `stali gateway scan --json`. */
 export function formatGatewayScanJson(
   tools: ToolDiscoveryEntry[],
   command: ScanCommand = "scan"
@@ -30,14 +31,16 @@ export function formatGatewayScanJson(
       installed: summary.installed,
       configured: summary.configured,
       pending: summary.pending,
+      broken: summary.broken,
+      manual: summary.manual,
     },
     pendingGateway: summary.pendingGateway,
     pendingGatewayCount: summary.pendingGatewayCount,
+    manualTools: summary.manualTools,
     tools,
   };
 }
 
-/** JSON v2 cho `stali gateway plan --json`. */
 export function formatGatewayPlanJson(plan: GatewayPlanJsonInput): Record<string, unknown> {
   const pending = summarizeGatewayPending(plan.tools);
   return {

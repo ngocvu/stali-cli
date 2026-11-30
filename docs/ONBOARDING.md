@@ -36,7 +36,7 @@ Setup sẽ: lưu key → `stali gw auto` (cài gateway app đã phát hiện) �
 | `stali guide onboarding` | In toàn bộ hướng dẫn này trong terminal |
 | `stali plugins suggest --json` | Gợi ý patchStyle plugin (`schemaVersion: 2`) |
 | `stali telemetry status --json` | Trạng thái telemetry opt-in (`schemaVersion: 2`) |
-| `stali doctor --json` | Chi tiết 13 tool + plugin |
+| `stali doctor --json` | Chi tiết từng tool + plugin |
 | `stali doctor --strict` | CI: exit 1 nếu còn gateway chờ |
 
 ```bash

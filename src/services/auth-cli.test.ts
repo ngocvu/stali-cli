@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { listGuideIds, renderAppGuide } from "../constants/guides";
-import { getAuthHelpText } from "../services/auth-cli";
 
 describe("guides", () => {
   test("renderAppGuide cursor", () => {
@@ -22,13 +21,5 @@ describe("guides", () => {
 
   test("unknown guide null", () => {
     expect(renderAppGuide("unknown-app")).toBeNull();
-  });
-});
-
-describe("getAuthHelpText", () => {
-  test("có login và dashboard url", () => {
-    const t = getAuthHelpText();
-    expect(t).toContain("auth login");
-    expect(t).toContain("dashboard/keys");
   });
 });

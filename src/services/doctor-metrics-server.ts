@@ -1,6 +1,5 @@
 import http from "http";
 
-/** HTTP /metrics server for doctor --watch --metrics-port (127.0.0.1 only). */
 export function startDoctorMetricsServer(
   getBody: () => string,
   port: number,

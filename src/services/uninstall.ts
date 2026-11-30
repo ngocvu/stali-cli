@@ -11,11 +11,11 @@ import {
 import { purgeStaliFromUserPath } from "./path-purge";
 
 export interface UninstallOptions {
-  /** Giữ ~/.stali/config.json (API key) */
+
   keepConfig?: boolean;
-  /** Giữ ~/.stali/cli (source) */
+
   keepSource?: boolean;
-  /** Gỡ ~/.stali/bin khỏi User PATH (Windows) */
+
   purgePath?: boolean;
 }
 
@@ -46,6 +46,20 @@ async function safeRmDir(dirPath: string): Promise<boolean> {
   }
 }
 
+export async function isSafeInstallDir(dir: string): Promise<boolean> {
+  const resolved = path.resolve(dir);
+  const home = path.resolve(os.homedir());
+  if (resolved === path.parse(resolved).root) return false;
+  if (resolved === home) return false;
+  if (home.startsWith(resolved + path.sep)) return false;
+  try {
+    const pkg = JSON.parse(await fs.readFile(path.join(resolved, "package.json"), "utf8"));
+    return pkg?.name === "stali-cli";
+  } catch {
+    return false;
+  }
+}
+
 export async function runUninstall(opts: UninstallOptions = {}): Promise<UninstallResult> {
   const removed: string[] = [];
   const skipped: string[] = [];
@@ -64,7 +78,7 @@ export async function runUninstall(opts: UninstallOptions = {}): Promise<Uninsta
 
   if (!opts.keepSource) {
     const cliDir = getStaliCliInstallDir();
-    if (await safeRmDir(cliDir)) removed.push(cliDir);
+    if ((await isSafeInstallDir(cliDir)) && (await safeRmDir(cliDir))) removed.push(cliDir);
     else skipped.push(cliDir);
   } else {
     skipped.push(getStaliCliInstallDir());
@@ -85,7 +99,7 @@ export async function runUninstall(opts: UninstallOptions = {}): Promise<Uninsta
       await fs.rmdir(binDir).catch(() => undefined);
     }
   } catch {
-    /* bin dir may not exist */
+    
   }
 
   const isWin = process.platform === "win32";

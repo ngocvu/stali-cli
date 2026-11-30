@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
-/**
- * Verify npm pack tarball: chỉ bin/dist, không src/, có dist/index.js + bin/stali.js
- */
+
 import { execSync } from "child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "fs";
 import { join, dirname, normalize } from "path";
@@ -69,7 +67,6 @@ try {
   }
   ok("zero runtime dependencies (fast npm install)");
 
-  // Relative imports in dist/runtime (+ wizard-only) must resolve on disk
   const runtimeDir = join(pkgDir, "dist", "runtime");
   function listJs(dir: string, prefix = ""): string[] {
     const out: string[] = [];
@@ -81,7 +78,7 @@ try {
     }
     return out;
   }
-  // Bun minify: from"..."; import"..."; import("...")
+
   const importRes = [
     /from"(\.\.?\/[^"]+\.js)"/g,
     /import"(\.\.?\/[^"]+\.js)"/g,

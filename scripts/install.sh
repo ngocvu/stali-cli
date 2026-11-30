@@ -1,19 +1,4 @@
 #!/usr/bin/env bash
-# stali-cli installer — npm-first (Win / macOS / Linux giống nhau)
-#
-# Canonical (mọi OS):
-#   npm install -g stali-cli@latest
-#
-# One-liner (npm bên trong; fallback GitHub+Bun nếu npm lỗi):
-#   curl -fsSL https://api.stali.vn/install/stali-cli.sh | bash
-#   STALI_CLI_VERSION=3.45.3 bash scripts/install.sh
-#
-# Env:
-#   STALI_CLI_INSTALL_METHOD — auto | npm | git (default: auto)
-#   STALI_CLI_VERSION        — npm tag/version (default: latest; reject 3.45.2)
-#   STALI_CLI_SHA256         — sha256 của GitHub zip (tùy chọn)
-#   STALI_CLI_STANDALONE     — 1 = binary GitHub Release (cần STALI_CLI_VERSION)
-#   STALI_CLI_REPO, STALI_CLI_BRANCH, STALI_HOME, STALI_CLI_INSTALL_DIR
 
 set -euo pipefail
 
@@ -26,14 +11,13 @@ EXPECTED_SHA="${STALI_CLI_SHA256:-}"
 STALI_HOME="${STALI_HOME:-$HOME/.stali}"
 INSTALL_ROOT="${STALI_CLI_INSTALL_DIR:-$STALI_HOME/cli}"
 STALI_BIN="$STALI_HOME/bin"
-# User-facing PATH dir (tránh FlyEnv/nvm prefix khó tìm trên Windows Git Bash)
+
 LOCAL_BIN="${STALI_CLI_LOCAL_BIN:-$HOME/.local/bin}"
 LEGACY_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/stali-cli"
 
 log() { printf '> %s\n' "$*"; }
 die() { printf '✖ %s\n' "$*" >&2; exit 1; }
 
-# npm 9+ removed `npm bin -g`; prefix + /bin is portable on Unix.
 npm_global_bin_dir() {
   local prefix
   prefix="$(npm prefix -g 2>/dev/null || true)"
@@ -47,8 +31,6 @@ npm_global_bin_dir() {
   fi
 }
 
-# Fail fast so auto mode can fall back to git when a broken npm pack
-# ships relative imports that throw ERR_MODULE_NOT_FOUND at runtime.
 smoke_npm_stali() {
   local out="" combined=""
   export PATH="$LOCAL_BIN:$STALI_BIN:$(npm_global_bin_dir):${PATH:-}"
@@ -79,7 +61,7 @@ smoke_npm_stali() {
     log "npm stali smoke failed: unexpected --version output: $out"
     return 1
   fi
-  # 3.45.2 shipped broken wizard-only side-effect imports — refuse and fall back.
+
   if printf '%s' "$out" | grep -Eq '(^|[[:space:]])3\.45\.2([[:space:]]|$)'; then
     log "stali 3.45.2 is broken (wizard-only MODULE_NOT_FOUND); refusing npm install"
     return 1
@@ -223,13 +205,12 @@ write_stali_wrapper() {
   local runtime_bin="$3"
   mkdir -p "$(dirname "$dest")"
   cat >"$dest" <<EOF
-#!/usr/bin/env bash
+
 exec "$runtime_bin" "$stali_js" "\$@"
 EOF
   chmod +x "$dest"
 }
 
-# Link stali vào ~/.local/bin + ~/.stali/bin (không phụ thuộc FlyEnv npm prefix trong PATH).
 link_user_bins_from_npm() {
   local npm_root stali_js runtime_bin
   npm_root="$(npm root -g 2>/dev/null || true)"
@@ -252,7 +233,7 @@ link_user_bins_from_npm() {
 
 install_from_npm() {
   command -v npm >/dev/null 2>&1 || die "Cần npm (Node.js >= 18). Cài: https://nodejs.org"
-  # Prefer @latest (>= 3.45.3). Known-bad 3.45.2 must never install via this path.
+
   local pin="${VERSION:-latest}"
   if [[ "$pin" == "3.45.2" || "$pin" == "v3.45.2" ]]; then
     log "stali-cli@3.45.2 is broken; refusing pin — use latest (>= 3.45.3)"
@@ -260,8 +241,7 @@ install_from_npm() {
   fi
   local spec="${NPM_PKG}@${pin}"
   log "Cài ${spec} từ npm (prebuilt dist, không build)…"
-  # npm 10+ may skip package postinstall unless allow-scripts; CLI still works from prebuilt dist.
-  # Older npm may reject unknown --allow-scripts → fallback without the flag.
+
   if ! npm install -g "$spec" --no-fund --no-audit --allow-scripts=stali-cli --loglevel="${NPM_CONFIG_LOGLEVEL:-error}"; then
     log "npm --allow-scripts không dùng được — thử lại không flag…"
     npm install -g "$spec" --no-fund --no-audit --loglevel="${NPM_CONFIG_LOGLEVEL:-error}" || return 1

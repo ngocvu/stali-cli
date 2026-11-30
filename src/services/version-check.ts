@@ -14,7 +14,6 @@ function parseSemver(v: string): number[] {
   return v.replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
 }
 
-/** So sánh semver: true nếu latest > current */
 export function isNewerVersion(current: string, latest: string): boolean {
   const a = parseSemver(current);
   const b = parseSemver(latest);
@@ -52,13 +51,10 @@ export async function fetchLatestVersion(
   }
 }
 
-
-/** Phiên bản mới nhất trên npm registry (ưu tiên cho `npm install -g`). */
 export async function fetchNpmLatestVersion(): Promise<VersionCheckResult> {
   return fetchNpmVersionForChannel("stable");
 }
 
-/** Phiên bản theo npm dist-tag (latest | beta). */
 export async function fetchNpmVersionForChannel(
   channel: "stable" | "beta" | string = "stable"
 ): Promise<VersionCheckResult> {

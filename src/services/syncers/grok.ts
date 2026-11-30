@@ -12,7 +12,6 @@ import { resolveSyncUrls } from "./sync-options";
 
 export const GROK_CONFIG_PATH = path.join(os.homedir(), ".grok", "config.toml");
 
-/** Provider id dùng trong `[model_providers.<id>]`. */
 export const GROK_PROVIDER_ID = STALI_PROVIDER_ID;
 
 async function grokPath(): Promise<string> {
@@ -20,30 +19,6 @@ async function grokPath(): Promise<string> {
   return info?.chosen ?? GROK_CONFIG_PATH;
 }
 
-/**
- * Cấu hình Grok CLI (xAI).
- *
- * Schema đã đối chiếu binary `@xai-official/grok@1.0.60` (grok-native):
- *
- * ```toml
- * [models]
- * default = "<model-id>"
- *
- * [model_providers.stali]
- * api_base_url = "https://api.stali.vn/v1"
- * api_key = "sk-stali-..."
- * api_backend = "chat_completions"   # "chat_completions" | "responses" | "messages"
- * ```
- *
- * Bằng chứng trong binary: bảng `[model_providers.<id>]` với các trường
- * `api_base_url`, `api_key`, `api_backend`, `env_key`, `extra_headers`;
- * `api_backend` nhận `chat_completions`/`responses`/`messages`; model mặc
- * định ở `[models].default` (cũng nhận qua `GROK_DEFAULT_MODEL`, `--model`).
- * Key cũng nhận qua `XAI_API_KEY`.
- *
- * Bản cũ ghi TOML phẳng `provider`/`base_url`/`api_key`/`model` — Grok CLI
- * không có các khoá đó nên cấu hình Stali bị bỏ qua.
- */
 export async function patchGrokSettings(
   apiKey: string,
   model = "grok-4.6",
@@ -78,6 +53,13 @@ export async function patchGrokSettings(
       api_base_url: urls.openAiBaseUrl,
       api_key: apiKey.trim(),
       api_backend: "chat_completions",
+    };
+
+    if (!data.model || typeof data.model !== "object") data.model = {};
+    data.model[modelId] = {
+      ...(data.model[modelId] || {}),
+      model: modelId,
+      model_provider: GROK_PROVIDER_ID,
     };
 
     if (!data.models || typeof data.models !== "object") data.models = {};
@@ -123,6 +105,12 @@ export async function resetGrokSettings(): Promise<SyncerResult> {
     }
     const data = read.data || {};
     if (data.model_providers?.[GROK_PROVIDER_ID]) delete data.model_providers[GROK_PROVIDER_ID];
+    if (data.model && typeof data.model === "object") {
+      for (const [id, entry] of Object.entries<any>(data.model)) {
+        if (entry?.model_provider === GROK_PROVIDER_ID) delete data.model[id];
+      }
+      if (Object.keys(data.model).length === 0) delete data.model;
+    }
     if (data.models?.default) delete data.models.default;
     await writeTomlFile(configPath, data);
     return {

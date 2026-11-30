@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { planGatewayInstall, resolveGatewayTargets, buildGatewayPlan } from "./gateway-install";
+import { SUPPORTED_TOOLS } from "../constants/tools";
 import type { ToolDiscoveryEntry } from "./tool-discovery";
 
 function entry(
@@ -43,7 +44,7 @@ describe("gateway plan", () => {
 
   test("planGatewayInstall returns summary", async () => {
     const plan = await planGatewayInstall();
-    expect(plan.summary.totalTools).toBe(13);
+    expect(plan.summary.totalTools).toBe(SUPPORTED_TOOLS.length);
     expect(Array.isArray(plan.targets)).toBe(true);
     expect(Array.isArray(plan.tools)).toBe(true);
   });

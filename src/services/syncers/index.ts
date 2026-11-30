@@ -18,8 +18,14 @@ import { patchDroidSettings, resetDroidSettings, DROID_CONFIG_PATH } from "./dro
 import { patchClineSettings, resetClineSettings, CLINE_CONFIG_PATH } from "./cline";
 import { patchRooSettings, resetRooSettings, ROO_CONFIG_PATH } from "./roo";
 import { patchGrokSettings, resetGrokSettings, GROK_CONFIG_PATH } from "./grok";
-import { patchCoworkSettings, resetCoworkSettings, COWORK_CONFIG_PATH } from "./cowork";
+import { patchCoworkSettings, resetCoworkSettings } from "./cowork";
 import { patchJcodeSettings, resetJcodeSettings, JCODE_CONFIG_PATH } from "./jcode";
+import { patchGeminiSettings, resetGeminiSettings } from "./gemini";
+import { patchAiderSettings, resetAiderSettings, AIDER_CONFIG_PATH } from "./aider";
+import { patchCrushSettings, resetCrushSettings, CRUSH_CONFIG_PATH } from "./crush";
+import { patchGooseSettings, resetGooseSettings, GOOSE_CONFIG_PATH } from "./goose";
+import { patchContinueSettings, resetContinueSettings, CONTINUE_CONFIG_PATH } from "./continue";
+import { patchZedSettings, resetZedSettings, ZED_CONFIG_PATH } from "./zed";
 import { restoreToolConfig } from "./common";
 import { resolveToolConfigPath } from "./paths";
 import type { SyncOptions } from "./sync-options";
@@ -28,15 +34,21 @@ import { isStaliLikeUrl, resolveStaliUrls } from "../../utils/stali-urls";
 import {
   detectAnthropicEnvJsonStatus,
   detectCodexTomlStatus,
-  detectCoworkJsonStatus,
   detectDroidJsonStatus,
   detectGrokTomlStatus,
   detectJcodeTomlStatus,
+  detectAiderYamlStatus,
+  detectCrushJsonStatus,
+  detectGooseJsonStatus,
+  detectContinueYamlStatus,
+  detectZedJsonStatus,
   detectOpenClawStatus,
   detectOpenAiProviderJsonStatus,
   detectOpenAiTomlStatus,
   detectQwenJsonStatus,
   detectVsCodeAgentJsonStatus,
+  detectClineProvidersStatus,
+  detectRooImportStatus,
   ToolSyncStatus,
 } from "./status";
 
@@ -54,6 +66,12 @@ export {
   patchGrokSettings,
   patchCoworkSettings,
   patchJcodeSettings,
+  patchGeminiSettings,
+  patchAiderSettings,
+  patchCrushSettings,
+  patchGooseSettings,
+  patchContinueSettings,
+  patchZedSettings,
   getClaudeStatus,
   getCodexStatus,
   resetClaudeSettings,
@@ -92,13 +110,17 @@ const STATUS_BY_TOOL: Record<string, StatusDetector | "claude" | "codex"> = {
   "deepseek-tui": detectOpenAiTomlStatus,
   qwen: detectQwenJsonStatus,
   opencode: detectOpenAiProviderJsonStatus,
-  kilo: detectVsCodeAgentJsonStatus,
+  kilo: detectOpenAiProviderJsonStatus,
   droid: detectDroidJsonStatus,
-  cline: detectVsCodeAgentJsonStatus,
-  roo: detectVsCodeAgentJsonStatus,
+  cline: detectClineProvidersStatus,
+  roo: detectRooImportStatus,
   "grok-build": detectGrokTomlStatus,
-  cowork: detectCoworkJsonStatus,
   jcode: detectJcodeTomlStatus,
+  aider: detectAiderYamlStatus,
+  crush: detectCrushJsonStatus,
+  goose: detectGooseJsonStatus,
+  continue: detectContinueYamlStatus,
+  zed: detectZedJsonStatus,
 };
 
 export async function getToolSyncStatus(
@@ -108,8 +130,6 @@ export async function getToolSyncStatus(
   const tool = getToolById(toolId);
   if (!tool) return null;
 
-  // Dùng đường dẫn THẬT (bộ dò `paths.ts`): nhiều tool đọc file khác với
-  // giá trị hardcode trong registry.
   const resolved = await resolveToolConfigPath(toolId);
   const configPath = resolved?.chosen ?? resolveHomePath(tool.configFile);
   if (!(await fileExists(configPath))) {
@@ -150,8 +170,6 @@ export async function getToolHealthStatus(
   const tool = getToolById(toolId);
   if (!tool) return null;
 
-  // Dùng đường dẫn THẬT (bộ dò `paths.ts`) thay vì đường dẫn hardcode trong
-  // registry — nhiều tool có đường dẫn khác với giá trị cũ của stali-cli.
   const resolved = await resolveToolConfigPath(toolId);
   const configPath = resolved?.chosen ?? resolveHomePath(tool.configFile);
   const exists = resolved ? resolved.exists : await fileExists(configPath);
@@ -200,12 +218,10 @@ export async function runDoctorScan(ctx?: DoctorStatusContext): Promise<ToolHeal
 const DOCTOR_SCAN_TTL_MS = 4000;
 let doctorScanCache: { at: number; key: string; result: ToolHealthStatus[] } | null = null;
 
-/** Xóa cache sau khi ghi config tool (setup/gateway). */
 export function invalidateDoctorScanCache(): void {
   doctorScanCache = null;
 }
 
-/** Làm nóng cache doctor — dùng sau configure batch. */
 export async function warmDoctorScanCache(): Promise<ToolHealthStatus[]> {
   invalidateDoctorScanCache();
   return runDoctorScan({ bypassCache: true });
@@ -244,6 +260,18 @@ export async function syncTool(
       return patchCoworkSettings(apiKey, model, syncOptions);
     case "jcode":
       return patchJcodeSettings(apiKey, model, syncOptions);
+    case "gemini":
+      return patchGeminiSettings(apiKey, model, syncOptions);
+    case "aider":
+      return patchAiderSettings(apiKey, model, syncOptions);
+    case "crush":
+      return patchCrushSettings(apiKey, model, syncOptions);
+    case "goose":
+      return patchGooseSettings(apiKey, model, syncOptions);
+    case "continue":
+      return patchContinueSettings(apiKey, model, syncOptions);
+    case "zed":
+      return patchZedSettings(apiKey, model, syncOptions);
     default:
       return {
         toolId,
@@ -283,6 +311,18 @@ export async function resetTool(toolId: string): Promise<SyncerResult> {
       return resetCoworkSettings();
     case "jcode":
       return resetJcodeSettings();
+    case "gemini":
+      return resetGeminiSettings();
+    case "aider":
+      return resetAiderSettings();
+    case "crush":
+      return resetCrushSettings();
+    case "goose":
+      return resetGooseSettings();
+    case "continue":
+      return resetContinueSettings();
+    case "zed":
+      return resetZedSettings();
     default: {
       const tool = getToolById(toolId);
       if (!tool) {
@@ -298,21 +338,5 @@ export async function resetTool(toolId: string): Promise<SyncerResult> {
     }
   }
 }
-
-export const TOOL_CONFIG_PATHS: Record<string, string> = {
-  claude: resolveHomePath("~/.claude/settings.json"),
-  codex: CODEX_CONFIG_PATH,
-  openclaw: OPENCLAW_CONFIG_PATH,
-  "deepseek-tui": DEEPSEEK_CONFIG_PATH,
-  qwen: QWEN_CONFIG_PATH,
-  opencode: OPENCODE_CONFIG_PATH,
-  kilo: KILO_CONFIG_PATH,
-  droid: DROID_CONFIG_PATH,
-  cline: CLINE_CONFIG_PATH,
-  roo: ROO_CONFIG_PATH,
-  "grok-build": GROK_CONFIG_PATH,
-  cowork: COWORK_CONFIG_PATH,
-  jcode: JCODE_CONFIG_PATH,
-};
 
 export { buildToolConfigPreview } from "./preview";

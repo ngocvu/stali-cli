@@ -1,44 +1,23 @@
 import path from "path";
 import os from "os";
 import { SyncerResult } from "../../types";
-import { patchJsoncFile } from "../../utils/file";
+import { patchJsoncFile, readJsonFile } from "../../utils/file";
+import { isStaliLikeUrl } from "../../utils/stali-urls";
 import { createTimestampBackup } from "../../utils/backup";
 import { restoreToolConfig } from "./common";
 import { resolveToolConfigPath } from "./paths";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
 
+export const QWEN_ENV_KEY = "STALI_API_KEY";
+
 export const QWEN_CONFIG_PATH = path.join(os.homedir(), ".qwen", "settings.json");
 
-/** Chọn ~/.qwen/settings.json (đã kiểm chứng Qwen Code dùng file này). */
 async function qwenPath(): Promise<string> {
   const info = await resolveToolConfigPath("qwen");
   return info?.chosen ?? QWEN_CONFIG_PATH;
 }
 
-/**
- * Cấu hình Qwen Code.
- *
- * Schema đã đối chiếu với `@qwen-code/qwen-code` (package thật, v0.25.1):
- *
- * ```jsonc
- * {
- *   "security": { "auth": { "selectedType": "openai", "apiKey": "sk-..." } },
- *   "model": { "name": "<model-id>", "baseUrl": "https://api.stali.vn/v1" }
- * }
- * ```
- *
- * Bằng chứng trong bundle của Qwen:
- *  - `settings.setValue("model.name", ...)`
- *  - `settings.setValue("model.baseUrl", ...)`
- *  - `settings.setValue(scope, "security.auth.selectedType", ...)`
- *  - i18n: `"security.auth.apiKey oder die Umgebungsvariable {{envKeyHint}}"`
- *  - `providerProtocol["<providerId>"] = "<protocol>"`
- *
- * LƯU Ý: base URL nằm ở `model.baseUrl` (KHÔNG phải `security.auth.baseUrl`).
- * Bản cũ chỉ ghi `security.auth.baseUrl` + `model.name` → Qwen không thấy
- * base URL nên vẫn gọi endpoint mặc định.
- */
 export async function patchQwenSettings(
   apiKey: string,
   model = "stali/qwen3-codex",
@@ -51,17 +30,33 @@ export async function patchQwenSettings(
   try {
     const backupPath = await createTimestampBackup(configPath);
 
+    const existing = await readJsonFile<any>(configPath);
+    const otherModels = (
+      Array.isArray(existing?.modelProviders?.openai) ? existing.modelProviders.openai : []
+    ).filter((m: any) => m?.envKey !== QWEN_ENV_KEY);
+    const auth = existing?.security?.auth;
+
+    const remove: Array<(string | number)[]> = [["providerProtocol", "stali"]];
+    if (typeof auth?.apiKey === "string" && auth.apiKey.startsWith("sk-stali-")) {
+      remove.push(["security", "auth", "apiKey"]);
+    }
+    if (isStaliLikeUrl(auth?.baseUrl)) remove.push(["security", "auth", "baseUrl"]);
+
     const ok = await patchJsoncFile(configPath, {
       set: [
-        // Kiểu xác thực: dùng API key (không phải OAuth của Qwen).
+        { path: ["env", QWEN_ENV_KEY], value: key },
+        {
+          path: ["modelProviders", "openai"],
+          value: [
+            ...otherModels,
+            { id: model, name: model, envKey: QWEN_ENV_KEY, baseUrl: urls.openAiBaseUrl },
+          ],
+        },
         { path: ["security", "auth", "selectedType"], value: "openai" },
-        { path: ["security", "auth", "apiKey"], value: key },
-        // Model + base URL — Qwen đọc ở đây, KHÔNG đọc security.auth.baseUrl.
         { path: ["model", "name"], value: model },
         { path: ["model", "baseUrl"], value: urls.openAiBaseUrl },
-        // Khai báo provider để Qwen biết giao thức của endpoint Stali.
-        { path: ["providerProtocol", "stali"], value: "openai" },
       ],
+      remove,
     });
     if (!ok) {
       return {

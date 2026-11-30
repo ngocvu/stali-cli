@@ -62,7 +62,7 @@ export const SUPPORTED_TOOLS: ToolDefinition[] = [
     command: "opencode",
     protocol: "openai",
     description: "OpenCode AI Terminal Coding Tool",
-    configFile: "~/.opencode/config.json",
+    configFile: "~/.config/opencode/opencode.json",
     color: "#059669",
     icon: "🟢",
     defaultModel: "gpt-5.6-sol",
@@ -73,7 +73,7 @@ export const SUPPORTED_TOOLS: ToolDefinition[] = [
     command: "kilo",
     protocol: "openai",
     description: "Kilo Code Fast Terminal Coding Assistant",
-    configFile: "~/.kilo/config.json",
+    configFile: "~/.config/kilo/kilo.json",
     color: "#DC2626",
     icon: "⚡",
     defaultModel: "claude-fable-5",
@@ -95,7 +95,7 @@ export const SUPPORTED_TOOLS: ToolDefinition[] = [
     command: "code",
     protocol: "anthropic",
     description: "Autonomous coding agent in VS Code",
-    configFile: "~/.vscode/cline_settings.json",
+    configFile: "~/.cline/data/settings/providers.json",
     color: "#16A34A",
     icon: "🧩",
     defaultModel: "claude-fable-5",
@@ -106,7 +106,7 @@ export const SUPPORTED_TOOLS: ToolDefinition[] = [
     command: "code",
     protocol: "anthropic",
     description: "Community AI agent for VS Code",
-    configFile: "~/.vscode/roo_settings.json",
+    configFile: "~/.roo/stali-roo-settings.json",
     color: "#9333EA",
     icon: "🦘",
     defaultModel: "claude-fable-5",
@@ -144,4 +144,92 @@ export const SUPPORTED_TOOLS: ToolDefinition[] = [
     icon: "🦀",
     defaultModel: "claude-opus-5",
   },
+  {
+    id: "gemini",
+    name: "Gemini CLI",
+    command: "gemini",
+    protocol: "openai",
+    description: "Google Gemini CLI (chỉ hỗ trợ API Gemini của Google)",
+    configFile: "~/.gemini/settings.json",
+    color: "#4285F4",
+    icon: "♊",
+    defaultModel: "gemini-3.8-flash",
+  },
+  {
+    id: "aider",
+    name: "Aider",
+    command: "aider",
+    protocol: "openai",
+    description: "AI pair programming in your terminal",
+    configFile: "~/.aider.conf.yml",
+    color: "#14B8A6",
+    icon: "🤝",
+    defaultModel: "gpt-5.6-sol",
+  },
+  {
+    id: "crush",
+    name: "Crush",
+    command: "crush",
+    protocol: "openai",
+    description: "Charm Crush glamorous terminal coding agent",
+    configFile: "~/.config/crush/crush.json",
+    color: "#E11D8D",
+    icon: "💘",
+    defaultModel: "claude-fable-5",
+  },
+  {
+    id: "goose",
+    name: "Goose",
+    command: "goose",
+    protocol: "openai",
+    description: "Block Goose open-source AI agent",
+    configFile: "~/.config/goose/custom_providers/custom_stali.json",
+    color: "#F59E0B",
+    icon: "🪿",
+    defaultModel: "gpt-5.6-sol",
+  },
+  {
+    id: "continue",
+    name: "Continue",
+    command: "cn",
+    protocol: "openai",
+    description: "Continue AI assistant (VS Code / JetBrains / CLI)",
+    configFile: "~/.continue/config.yaml",
+    color: "#10B981",
+    icon: "▶️",
+    defaultModel: "claude-fable-5",
+  },
+  {
+    id: "zed",
+    name: "Zed",
+    command: "zed",
+    protocol: "openai",
+    description: "Zed editor Agent Panel (OpenAI-compatible provider)",
+    configFile: "~/.config/zed/settings.json",
+    color: "#084CCF",
+    icon: "⚡",
+    defaultModel: "claude-fable-5",
+  },
 ];
+
+export const MANUAL_TOOL_IDS: ReadonlySet<string> = new Set(["cowork", "gemini"]);
+
+export function buildManualToolGuide(toolId: string, anthropicBaseUrl: string): string[] {
+  if (toolId === "gemini") {
+    return [
+      "Gemini CLI chỉ nói giao thức Gemini API của Google; không có base URL kiểu OpenAI/Anthropic nên stali-cli không thể nối.",
+      "Biến GOOGLE_GEMINI_BASE_URL chỉ đổi địa chỉ của chính API Gemini, gateway Stali không phục vụ giao thức đó.",
+      "Dùng Gemini CLI với khoá Google (GEMINI_API_KEY) hoặc chọn công cụ khác (Claude Code, Codex, Aider, Crush...) để dùng Stali.",
+    ];
+  }
+  if (toolId === "cowork") {
+    return [
+      "Cowork nằm trong ứng dụng Claude Desktop, không có file cấu hình để CLI ghi.",
+      "Cấu hình trong giao diện Claude Desktop (hoặc MDM/policy của tổ chức) ở phần gateway/nhà cung cấp tuỳ chỉnh:",
+      `  Base URL : ${anthropicBaseUrl}   (KHÔNG thêm /v1)`,
+      "  Giao thức: Anthropic",
+      "  API key  : sk-stali-... (tạo tại https://api.stali.vn/dashboard/keys)",
+    ];
+  }
+  return [];
+}

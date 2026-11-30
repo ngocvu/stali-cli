@@ -12,9 +12,15 @@ import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
 import { resolveStaliUrls as defaultStaliUrls } from "../../utils/stali-urls";
 
-export const CODEX_DIR = path.join(os.homedir(), ".codex");
+export const CODEX_DIR = process.env.CODEX_HOME?.trim() || path.join(os.homedir(), ".codex");
 export const CODEX_CONFIG_PATH = path.join(CODEX_DIR, "config.toml");
 export const CODEX_AUTH_PATH = path.join(CODEX_DIR, "auth.json");
+
+function isLegacySubagentEntry(entry: unknown): boolean {
+  if (!entry || typeof entry !== "object") return false;
+  const keys = Object.keys(entry as Record<string, unknown>);
+  return keys.length === 1 && keys[0] === "model";
+}
 
 export interface CodexStatus {
   configured: boolean;
@@ -39,7 +45,7 @@ export async function getCodexStatus(): Promise<CodexStatus> {
       parsed.data.model_providers?.stali?.base_url ||
       (configured ? defaultStaliUrls().openAiBaseUrl : undefined),
     model: parsed.data.model,
-    subagentModel: parsed.data.agents?.subagent?.model,
+    subagentModel: parsed.data.agents?.default_subagent_model ?? parsed.data.agents?.subagent?.model,
     apiKey: authData.data?.OPENAI_API_KEY,
   };
 }
@@ -52,11 +58,10 @@ export async function patchCodexSettings(
 ): Promise<SyncerResult> {
   const urls = resolveSyncUrls(syncOptions);
   try {
-    // 1. Backup config.toml and auth.json
+
     const backupPath = await createTimestampBackup(CODEX_CONFIG_PATH);
     await createTimestampBackup(CODEX_AUTH_PATH);
 
-    // 2. Đọc TOML — DỪNG nếu file hỏng thay vì ghi đè làm mất config
     const tomlRead = await readTomlFileDetailed<Record<string, any>>(CODEX_CONFIG_PATH);
     if (tomlRead.corrupt) {
       return {
@@ -71,7 +76,6 @@ export async function patchCodexSettings(
     }
     const parsed = tomlRead.data || {};
 
-    // 3. Update fields matching 9router pattern
     parsed.model = model;
     parsed.model_provider = "stali";
 
@@ -80,17 +84,15 @@ export async function patchCodexSettings(
       name: "Stali API",
       base_url: urls.openAiBaseUrl,
       wire_api: "responses",
+      requires_openai_auth: true,
     };
 
     if (!parsed.agents) parsed.agents = {};
-    parsed.agents.subagent = {
-      model: subagentModel?.trim() || model,
-    };
+    if (isLegacySubagentEntry(parsed.agents.subagent)) delete parsed.agents.subagent;
+    parsed.agents.default_subagent_model = subagentModel?.trim() || model;
 
-    // 4. Write config.toml (nguyên tử)
     await writeTomlFile(CODEX_CONFIG_PATH, parsed);
 
-    // 5. Update auth.json — cũng phải kiểm tra hỏng trước khi ghi
     const authRead = await readJsonFileDetailed<Record<string, any>>(CODEX_AUTH_PATH);
     if (authRead.corrupt) {
       return {
@@ -143,16 +145,39 @@ export async function resetCodexSettings(): Promise<SyncerResult> {
       };
     }
     const parsed = tomlRead.data || {};
+    const ours = parsed.model_provider === "stali";
+    if (ours) delete parsed.model;
     if (parsed.model_providers?.stali) {
       delete parsed.model_providers.stali;
     }
     if (parsed.model_provider === "stali") {
       delete parsed.model_provider;
     }
-    if (parsed.agents?.subagent) {
-      delete parsed.agents.subagent;
+    if (parsed.agents) {
+      delete parsed.agents.default_subagent_model;
+      if (isLegacySubagentEntry(parsed.agents.subagent)) delete parsed.agents.subagent;
     }
     await writeTomlFile(CODEX_CONFIG_PATH, parsed);
+
+    const authRead = await readJsonFileDetailed<Record<string, any>>(CODEX_AUTH_PATH);
+    if (authRead.corrupt) {
+      return {
+        toolId: "codex",
+        toolName: "[OC] CLI",
+        success: false,
+        message: "auth.json hỏng định dạng — đã reset config.toml, CHƯA sửa auth.json",
+        configPath: CODEX_AUTH_PATH,
+        backupPath: backupPath || undefined,
+        error: `File ${CODEX_AUTH_PATH} không parse được.`,
+      };
+    }
+    const auth = authRead.data;
+    if (auth && typeof auth.OPENAI_API_KEY === "string" && auth.OPENAI_API_KEY.startsWith("sk-stali-")) {
+      await createTimestampBackup(CODEX_AUTH_PATH);
+      delete auth.OPENAI_API_KEY;
+      if (auth.auth_mode === "apikey") delete auth.auth_mode;
+      await writeJsonFile(CODEX_AUTH_PATH, auth);
+    }
     return {
       toolId: "codex",
       toolName: "[OC] CLI",

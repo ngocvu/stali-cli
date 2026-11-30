@@ -12,7 +12,6 @@ import { resolveSyncUrls } from "./sync-options";
 
 export const JCODE_CONFIG_PATH = path.join(os.homedir(), ".jcode", "config.toml");
 
-/** Provider id dùng trong `[providers.<id>]`. */
 export const JCODE_PROVIDER_ID = STALI_PROVIDER_ID;
 
 async function jcodePath(): Promise<string> {
@@ -20,33 +19,6 @@ async function jcodePath(): Promise<string> {
   return info?.chosen ?? JCODE_CONFIG_PATH;
 }
 
-/**
- * Cấu hình jcode (agent Rust của @1jehuang/jcode).
- *
- * Schema đã đối chiếu binary `@1jehuang/jcode-darwin-arm64@1.2.0`:
- *
- * ```toml
- * [provider]
- * default_provider = "stali"
- * default_model = "<model-id>"
- *
- * [providers.stali]
- * type = "openai-compatible"
- * base_url = "https://api.stali.vn/v1"
- * api_key = "sk-stali-..."
- *
- * [[providers.stali.models]]
- * id = "<model-id>"
- * ```
- *
- * Bằng chứng trong binary: `[provider]` có `default_provider`/`default_model`;
- * `[providers.<name>]` có `type` (`openai-compatible` | `anthropic-compatible`),
- * `base_url`, `api_key`, `api_key_env`, `env_file`; danh sách model ở
- * `[[providers.<name>.models]]` với trường `id`/`context_window`.
- *
- * Bản cũ ghi TOML phẳng `provider`/`base_url`/`api_key`/`model` — jcode không
- * có các khoá đó nên cấu hình Stali bị bỏ qua.
- */
 export async function patchJcodeSettings(
   apiKey: string,
   model = "claude-opus-5",

@@ -1,4 +1,4 @@
-/** Exponential backoff fetch — dùng cho telemetry opt-in (không throw). */
+
 export async function fetchWithRetry(
   url: string,
   init: RequestInit,
@@ -25,7 +25,7 @@ export async function fetchWithRetry(
         return { ok: r.ok, status: r.status };
       }
     } catch {
-      /* retry */
+      
     }
   }
   return { ok: false };

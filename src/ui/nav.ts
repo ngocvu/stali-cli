@@ -6,7 +6,6 @@ export type WizardStep =
   | "advanced"
   | "pricing"
   | "doctor"
-  | "configure-all"
   | "install"
   | "gateway"
   | "gateway-plan"
@@ -152,7 +151,6 @@ export const LOADING = {
   gatewayPlan: "Đang lập kế hoạch gateway…",
   update: "Đang cập nhật stali-cli…",
   completion: "Đang cài shell completion…",
-  batch: "Đang cấu hình hàng loạt…",
   apply: "Đang ghi cấu hình…",
   plugins: "Đang xử lý plugins…",
   install: "Đang xử lý cài đặt…",

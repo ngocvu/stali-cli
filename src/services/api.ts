@@ -10,6 +10,7 @@ export interface ValidateResult {
   models: StaliModel[];
   defaultModel: string;
   error?: string;
+  unreachable?: boolean;
 }
 
 export interface FetchModelsResult {
@@ -26,9 +27,6 @@ function authHeaders(apiKey: string): Record<string, string> {
   };
 }
 
-/**
- * Validate API key and fetch active models in real-time from Stali API
- */
 export async function validateApiKeyAndFetchModels(
   apiKey: string,
   options?: ApiRequestOptions
@@ -58,7 +56,7 @@ export async function validateApiKeyAndFetchModels(
     try {
       json = await res.json();
     } catch {
-      // Non-JSON response
+      
     }
 
     if (json?.type === "error" || json?.error) {
@@ -118,6 +116,7 @@ export async function validateApiKeyAndFetchModels(
       error?.name === "TimeoutError" || error?.name === "AbortError";
     return {
       valid: false,
+      unreachable: true,
       models: [],
       defaultModel: "",
       error: isTimeout
@@ -128,9 +127,6 @@ export async function validateApiKeyAndFetchModels(
   }
 }
 
-/**
- * Fetch real-time models list for CLI table commands
- */
 export async function fetchRealtimeModels(
   apiKey?: string,
   options?: ApiRequestOptions

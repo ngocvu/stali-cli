@@ -40,9 +40,6 @@ import {
 } from "../services/syncers/codex";
 import { syncTool, resetTool, runDoctorScan } from "../services/syncers";
 import { buildToolConfigPreview } from "../services/syncers/preview";
-import { runDoctorFix } from "../services/doctor-fix";
-import { runConfigureBatch } from "../services/configure-batch";
-import { ConfigureAllMenu, ConfigureAllAction } from "./ConfigureAllMenu";
 import { InstallMenu, InstallMenuAction } from "./InstallMenu";
 import { GatewayMenu, GatewayMenuAction } from "./GatewayMenu";
 import { GatewayPlanView } from "./GatewayPlanView";
@@ -224,17 +221,7 @@ export const Wizard: React.FC<WizardProps> = ({ initialKey }) => {
         setLoading(true);
         setLoadingMessage(LOADING.gateway);
         try {
-          const gw = await import("../services/gateway-install");
-          const { mapGatewayItemsToSyncerResults } = await import("../services/wizard-gateway");
-          const batch = await gw.runGatewayAuto({ apiKey: token, continueOnError: true });
-          const { items, allOk } = batch.install ?? {
-            items: [],
-            allOk: true,
-          };
-          setResults(mapGatewayItemsToSyncerResults(items));
-          setSelectedModel("Gateway auto");
-          setStep("done");
-          if (!allOk) setError("Một số app chưa cài gateway thành công");
+          await runGatewayAndShow("auto", token);
         } catch (e: unknown) {
           setGatewaySummary({
             installed: plan.summary.installed,
@@ -274,8 +261,7 @@ export const Wizard: React.FC<WizardProps> = ({ initialKey }) => {
         setStep("app");
         break;
       case "configure-all":
-        setPluginCount((await loadPlugins()).length);
-        setStep("configure-all");
+        await handleDoctorFix();
         break;
       case "models":
         setStep("pricing");
@@ -401,66 +387,31 @@ export const Wizard: React.FC<WizardProps> = ({ initialKey }) => {
     }
   };
 
+  const runGatewayAndShow = async (mode: "auto" | "install", key: string = apiKey) => {
+    const gw = await import("../services/gateway-install");
+    const { mapGatewayItemsToSyncerResults } = await import("../services/wizard-gateway");
+    const result =
+      mode === "auto"
+        ? (await gw.runGatewayAuto({ apiKey: key, continueOnError: true })).install
+        : await gw.runGatewayInstall({ apiKey: key, continueOnError: true });
+    const { items, allOk } = result ?? { items: [], allOk: true };
+    setResults(mapGatewayItemsToSyncerResults(items));
+    setSelectedModel(mode === "auto" ? "Gateway auto" : "Gateway install");
+    setStep("done");
+    if (!allOk) setError("Một số app chưa cài gateway thành công");
+  };
+
   const handleDoctorFix = async () => {
     setLoading(true);
     setLoadingMessage(LOADING.fix);
     setError(undefined);
-    const fixRes = await runDoctorFix({ apiKey });
-    setResults(
-      fixRes.items.map((item) => ({
-        toolId: item.toolId || "fix",
-        toolName: item.toolName || "Doctor fix",
-        success: item.success,
-        message: item.message,
-        configPath: item.configPath,
-        backupPath: item.backupPath,
-        error: item.error,
-      }))
-    );
-    setSelectedModel("Doctor fix");
-    setLoading(false);
-    setStep("done");
-  };
-
-  const handleConfigureAllSelect = async (action: ConfigureAllAction) => {
-    if (action === "back") {
-      setStep("menu");
-      return;
+    try {
+      await runGatewayAndShow("install");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
     }
-    setLoading(true);
-    setLoadingMessage(LOADING.batch);
-    setError(undefined);
-    const skipAdvanced = action !== "batch-13";
-    const dryRun = action === "dry-run-11";
-    const plugins = await loadPlugins();
-    const includePlugins = plugins.length > 0;
-    const batch = await runConfigureBatch({
-      apiKey,
-      skipAdvanced,
-      dryRun,
-      continueOnError: true,
-      includePlugins,
-    });
-    setResults(
-      batch.items.map((item) => ({
-        toolId: item.toolId || "batch",
-        toolName: item.toolName || "Configure-all",
-        success: item.success,
-        message: item.message,
-        configPath: item.configPath,
-        backupPath: item.backupPath,
-        error: item.error,
-      }))
-    );
-    setSelectedModel(
-      dryRun
-        ? "Configure-all (dry-run)"
-        : includePlugins
-        ? "Configure-all + plugins"
-        : "Configure-all"
-    );
-    setLoading(false);
-    setStep("done");
   };
 
   const handleInstallMenuSelect = async (action: InstallMenuAction) => {
@@ -579,21 +530,7 @@ export const Wizard: React.FC<WizardProps> = ({ initialKey }) => {
         return;
       }
       if (action === "install" || action === "auto") {
-        const gw = await import("../services/gateway-install");
-        const { mapGatewayItemsToSyncerResults } = await import("../services/wizard-gateway");
-        const batch =
-          action === "auto"
-            ? await gw.runGatewayAuto({ apiKey, continueOnError: true })
-            : { install: await gw.runGatewayInstall({ apiKey, continueOnError: true }) };
-        const { items, allOk } = batch.install ?? {
-          items: [],
-          allOk: true,
-          targets: [] as string[],
-        };
-        setResults(mapGatewayItemsToSyncerResults(items));
-        setSelectedModel(action === "auto" ? "Gateway auto" : "Gateway install");
-        setStep("done");
-        if (!allOk) setError("Một số app chưa cài gateway thành công");
+        await runGatewayAndShow(action);
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -608,13 +545,7 @@ export const Wizard: React.FC<WizardProps> = ({ initialKey }) => {
     setLoadingMessage(LOADING.gateway);
     setError(undefined);
     try {
-      const gw = await import("../services/gateway-install");
-      const { mapGatewayItemsToSyncerResults } = await import("../services/wizard-gateway");
-      const { items, allOk } = await gw.runGatewayInstall({ apiKey, continueOnError: true });
-      setResults(mapGatewayItemsToSyncerResults(items));
-      setSelectedModel("Gateway install");
-      setStep("done");
-      if (!allOk) setError("Một số app chưa cài gateway thành công");
+      await runGatewayAndShow("install");
       await refreshGatewayPending();
       await refreshMenuGatewayStatus();
     } catch (e: unknown) {
@@ -708,14 +639,7 @@ export const Wizard: React.FC<WizardProps> = ({ initialKey }) => {
     setLoadingMessage(LOADING.gateway);
     setError(undefined);
     try {
-      const gw = await import("../services/gateway-install");
-      const { mapGatewayItemsToSyncerResults } = await import("../services/wizard-gateway");
-      const batch = await gw.runGatewayAuto({ apiKey, continueOnError: true });
-      const { items, allOk } = batch.install ?? { items: [], allOk: true };
-      setResults(mapGatewayItemsToSyncerResults(items));
-      setSelectedModel("Gateway auto");
-      setStep("done");
-      if (!allOk) setError("Một số app chưa cài gateway thành công");
+      await runGatewayAndShow("auto");
       await refreshGatewayPending();
       await refreshMenuGatewayStatus();
     } catch (e: unknown) {
@@ -1164,9 +1088,6 @@ export const Wizard: React.FC<WizardProps> = ({ initialKey }) => {
         />
       )}
 
-      {step === "configure-all" && (
-        <ConfigureAllMenu pluginCount={pluginCount} onSelect={handleConfigureAllSelect} />
-      )}
 
       {step === "install" && (
         <InstallMenu installMode={installModeLabel} onSelect={handleInstallMenuSelect} />

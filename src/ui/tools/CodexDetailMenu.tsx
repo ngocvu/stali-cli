@@ -65,10 +65,8 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
   const [codexStatus, setCodexStatus] = useState<CodexStatus | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // rowIndex: 0 (Model), 1 (Subagent Model), 2 (Action buttons row)
   const [rowIndex, setRowIndex] = useState<number>(0);
-  // colIndex: for rows 0..1: 0 = input, 1 = clear X, 2 = select model button
-  // for row 2 (action buttons): 0..3
+
   const [colIndex, setColIndex] = useState<number>(0);
 
   useEffect(() => {
@@ -107,7 +105,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
       return;
     }
 
-    // Up / Down arrow moves between rows 0..2
     if (key.upArrow) {
       setRowIndex((prev) => {
         const next = prev > 0 ? prev - 1 : 2;
@@ -128,7 +125,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
       return;
     }
 
-    // Tab key cycles forward
     if (key.tab) {
       if (rowIndex < 2) {
         if (colIndex === 0) {
@@ -148,7 +144,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
       return;
     }
 
-    // Left / Right arrow navigation within current row
     if (rowIndex < 2) {
       if (key.rightArrow && colIndex < 2) {
         setColIndex((c) => c + 1);
@@ -169,7 +164,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
       }
     }
 
-    // Enter key handling
     if (key.return) {
       if (rowIndex < 2) {
         if (colIndex === 1) {
@@ -235,7 +229,7 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
     >
       <Box flexDirection="column" gap={1}>
         <Box flexDirection={narrow ? "column" : "row"} gap={2} alignItems="stretch" marginY={0}>
-          {/* CỘT TRÁI: Cụm Form Model & Nút mở rộng theo chiều ngang */}
+
           <Box flexDirection="column" flexGrow={1} gap={0}>
             {CODEX_FIELDS.map((field, idx) => {
               const isRowActive = rowIndex === idx;
@@ -246,7 +240,7 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
 
               return (
                 <Box key={field.id} alignItems="center" marginY={0}>
-                  {/* Left Label */}
+
                   <Box width={22} justifyContent="flex-start">
                     <Text bold color={isRowActive ? "yellow" : "white"}>
                       {isRowActive ? `${glyphs.pointer} ` : "  "}
@@ -255,7 +249,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
                     <Text color="gray"> →</Text>
                   </Box>
 
-                  {/* Center Input Box */}
                   <Box
                     flexGrow={1}
                     borderStyle={getBorderStyle()}
@@ -280,7 +273,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
                       )}
                     </Box>
 
-                    {/* Clear Button ✕ */}
                     <Text
                       bold={isClearActive}
                       color={isClearActive ? "red" : val ? "gray" : "gray"}
@@ -290,7 +282,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
                     </Text>
                   </Box>
 
-                  {/* Right Action Button: Select Model */}
                   <Box
                     marginLeft={1}
                     borderStyle={getBorderStyle()}
@@ -308,7 +299,6 @@ export const CodexDetailMenu: React.FC<CodexDetailMenuProps> = ({
               );
             })}
 
-            {/* CỤM 4 NÚT DÀN HÀNG NGANG */}
             <Box
               justifyContent="space-between"
               marginTop={1}

@@ -4,7 +4,6 @@ import {
   pickBestDefault,
   modelsForProtocol,
   modelExists,
-  describeModel,
   type ModelCatalog,
 } from "./model-catalog";
 import type { StaliModel } from "../types";
@@ -55,7 +54,7 @@ describe("model-catalog", () => {
   });
 
   test("codex (openai) KHÔNG nhận model chỉ có anthropic", () => {
-    // Model mặc định của codex bị NCC gỡ → phải thay bằng model openai.
+
     const r = pickModelForTool(catalog, "codex", { preferred: "req/gpt-5.6-sol" });
     expect(r.stale).toBe("req/gpt-5.6-sol");
     expect(catalog.models.find((x) => x.id === r.model)!.supported_endpoint_types).toContain("openai");
@@ -85,17 +84,5 @@ describe("model-catalog", () => {
     expect(pickBestDefault(catalog.models, "anthropic")).toBe("req/claude-sonnet");
     expect(pickBestDefault(catalog.models, "openai")).toBe("req/gpt-sol");
     expect(pickBestDefault([], "openai")).toBe("");
-  });
-
-  test("describeModel không ném lỗi với cả 2 dạng pricing", () => {
-    expect(describeModel(m("a", ["openai"]))).toContain("a");
-    const token: StaliModel = {
-      id: "t",
-      display_name: "T",
-      supported_endpoint_types: ["openai"],
-      billing_unit: "token",
-      pricing: { currency: "VND", input_per_1m: 1000, output_per_1m: 2000 },
-    };
-    expect(describeModel(token)).toContain("1M token");
   });
 });

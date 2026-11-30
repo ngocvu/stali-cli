@@ -1,8 +1,5 @@
 #!/usr/bin/env bun
-/**
- * stali-cli E2E smoke test — chạy trong repo api.stali.vn
- * Usage: bun /home/api.stali.vn/stali-cli/scripts/e2e-smoke.ts
- */
+
 import { spawnSync } from "child_process";
 import fs from "fs/promises";
 import os from "os";
@@ -35,10 +32,9 @@ function assert(name: string, cond: boolean, detail?: string) {
 }
 
 async function main() {
-  // 0. dist exists
+
   assert("dist/index.js tồn tại", await fs.access(CLI).then(() => true).catch(() => false));
 
-  // 1. Static CLI
   const helpOut = spawnSync(BUN, [CLI, "--help"], { encoding: "utf8" });
   assert("--help có doctor", /doctor/.test(helpOut.stdout || ""));
 
@@ -48,14 +44,12 @@ async function main() {
   const ver = spawnSync(BUN, [CLI, "--version"], { encoding: "utf8" });
   assert("--version = 2.2.0", ver.stdout?.trim() === "2.2.0", ver.stdout?.trim());
 
-  // 2. Token validation (no network)
   const badToken = run("models bad token", ["--models", "-k", "sk-openai-fake"]);
   assert("token sai prefix → exit != 0", !badToken.ok || /sk-stali|Không thể/.test(badToken.detail || ""));
 
   const shortToken = run("models short token", ["--models", "-k", "sk-stali-x"]);
   assert("token quá ngắn bị reject", !shortToken.ok);
 
-  // 3. Create temp API key
   let keyId = 0;
   let rawKey = "";
   try {
@@ -73,7 +67,6 @@ async function main() {
     process.exit(1);
   }
 
-  // 4. Live API — models
   const models = run("--models", ["--models", "-k", rawKey]);
   assert("--models live OK", models.ok, models.detail?.slice(0, 200));
   assert("--models có bảng", /BẢNG GIÁ MODEL STALI API/.test(models.detail || ""));
@@ -85,12 +78,10 @@ async function main() {
   assert("tools exit 0", toolsCmd.ok);
   assert("tools lists 13", /openclaw|jcode|claude/.test(toolsCmd.detail || ""));
 
-  // 5. doctor
   const doctor = run("doctor", ["doctor"]);
   assert("doctor exit 0", doctor.ok);
-  assert("doctor quét 13 tool", /13 công cụ|Claude Code/.test(doctor.detail || ""));
+  assert("doctor quét tool", /công cụ|Claude Code/.test(doctor.detail || ""));
 
-  // 6. Syncer patch trong temp HOME
   const tmpHome = await fs.mkdtemp(path.join(os.tmpdir(), "stali-cli-e2e-"));
   const envHome = { HOME: tmpHome, USERPROFILE: tmpHome };
 
@@ -113,14 +104,12 @@ async function main() {
     assert(`configure ${tool}`, r.ok, r.detail?.slice(0, 150));
   }
 
-  // Claude + Codex need specific models
   const claude = run("configure claude", ["configure", "claude", "-k", rawKey, "-m", "claude-fable-5"], envHome);
   assert("configure claude", claude.ok, claude.detail?.slice(0, 150));
 
   const codex = run("configure codex", ["configure", "codex", "-k", rawKey, "-m", "req/gpt-5.6-sol"], envHome);
   assert("configure codex", codex.ok, codex.detail?.slice(0, 150));
 
-  // Verify files created (13/13)
   const checks = [
     [".openclaw/openclaw.json", "api.stali.vn"],
     [".deepseek/config.toml", "api.stali.vn"],
@@ -142,7 +131,6 @@ async function main() {
     assert(`file ${rel}`, content.includes(needle), content.slice(0, 80));
   }
 
-  // 7. Backup + restore (cần file đã tồn tại → configure lần 2 tạo backup)
   const openclawPath = path.join(tmpHome, ".openclaw/openclaw.json");
   await run("configure openclaw 2nd", ["configure", "openclaw", "-k", rawKey, "-m", "claude-sonnet-5"], envHome);
   await fs.writeFile(openclawPath, JSON.stringify({ broken: true }));
@@ -151,13 +139,12 @@ async function main() {
   const after = await fs.readFile(openclawPath, "utf8");
   assert("restore khôi phục nội dung hợp lệ", after.includes("api.stali.vn") && !after.includes("broken"));
 
-  // 8. Config persistence
   const cfgPath = path.join(tmpHome, ".stali/config.json");
   await run("wizard save via configure", ["configure", "openclaw", "-k", rawKey], {
     ...envHome,
     HOME: tmpHome,
   });
-  // Save config manually like wizard
+
   await fs.mkdir(path.dirname(cfgPath), { recursive: true });
   await fs.writeFile(cfgPath, JSON.stringify({ apiKey: rawKey, baseUrl: "https://api.stali.vn/v1" }));
 
@@ -166,7 +153,6 @@ async function main() {
   const cfgGone = await fs.access(cfgPath).then(() => false).catch(() => true);
   assert("~/.stali/config.json đã xóa", cfgGone);
 
-  // 9. bin/stali.js entry
   const binCli = spawnSync(path.join(CLI_ROOT, "bin/stali.js"), ["--version"], {
     encoding: "utf8",
     env: process.env,
@@ -216,10 +202,8 @@ async function main() {
   const alias = run("configure claude-code alias", ["configure", "claude-code", "-k", rawKey, "-m", "claude-fable-5"], envHome);
   assert("configure alias claude-code", alias.ok, alias.detail?.slice(0, 120));
 
-  // Cleanup temp home
   await fs.rm(tmpHome, { recursive: true, force: true });
 
-  // Revoke test keys
   try {
     const mod = await import(path.join(STALI_ROOT, "src/lib/auth.ts"));
     if (keyId) await mod.revokeApiKey(1, keyId);

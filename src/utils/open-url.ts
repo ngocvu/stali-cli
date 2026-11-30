@@ -1,6 +1,5 @@
 import { spawnSync } from "child_process";
 
-/** Mở URL trong trình duyệt mặc định (macOS / Windows / Linux). */
 export function openUrlInBrowser(url: string): { ok: boolean; detail: string } {
   let cmd: string;
   let args: string[];

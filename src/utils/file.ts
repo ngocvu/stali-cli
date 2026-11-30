@@ -10,9 +10,6 @@ import {
   detectEol,
 } from "./jsonc";
 
-/**
- * Expand ~ or %USERPROFILE% to full home directory
- */
 export function resolveHomePath(filePath: string): string {
   if (filePath.startsWith("~")) {
     return path.join(os.homedir(), filePath.slice(1));
@@ -20,33 +17,19 @@ export function resolveHomePath(filePath: string): string {
   return filePath;
 }
 
-/**
- * Safely ensure parent directory exists
- */
 export async function ensureParentDir(filePath: string): Promise<void> {
   const dir = path.dirname(filePath);
   await fs.mkdir(dir, { recursive: true });
 }
 
-/**
- * Restrict permissions on sensitive config files (owner read/write only)
- */
 export async function restrictFilePermissions(filePath: string): Promise<void> {
   try {
     await fs.chmod(filePath, 0o600);
   } catch {
-    // Best-effort on platforms that don't support chmod
+    
   }
 }
 
-/**
- * Ghi file NGUYÊN TỬ: ghi ra file tạm cùng thư mục rồi `rename` đè lên đích.
- *
- * Vì sao: `fs.writeFile` cắt file về 0 byte trước khi ghi. Nếu tiến trình bị
- * kill / mất điện / hết đĩa đúng lúc đó, file cấu hình của người dùng còn lại
- * RỖNG — mất toàn bộ config. `rename` trong cùng filesystem là thao tác
- * nguyên tử: người đọc chỉ thấy hoặc bản cũ, hoặc bản mới hoàn chỉnh.
- */
 export async function writeFileAtomic(
   filePath: string,
   content: string | Buffer,
@@ -58,8 +41,15 @@ export async function writeFileAtomic(
     dir,
     `.${path.basename(filePath)}.stali-${process.pid}-${Date.now().toString(36)}.tmp`
   );
+  let mode = options?.mode ?? 0o600;
+  if (options?.mode === undefined) {
+    try {
+      mode = (await fs.stat(filePath)).mode & 0o777;
+    } catch {}
+  }
   try {
-    await fs.writeFile(tmp, content, options?.mode !== undefined ? { mode: options.mode } : undefined);
+    await fs.writeFile(tmp, content, { mode });
+    await fs.chmod(tmp, mode);
     await fs.rename(tmp, filePath);
   } catch (e) {
     await fs.rm(tmp, { force: true }).catch(() => {});
@@ -67,24 +57,19 @@ export async function writeFileAtomic(
   }
 }
 
-/** Kết quả đọc file JSON/JSONC, phân biệt rõ "không có" và "hỏng". */
 export interface JsonFileRead<T = any> {
-  /** Dữ liệu đã parse (null nếu file trống/không tồn tại/không parse được). */
+
   data: T | null;
-  /** File có tồn tại trên đĩa không. */
+
   exists: boolean;
-  /** File tồn tại NHƯNG không parse được (JSON hỏng) — TUYỆT ĐỐI không ghi đè. */
+
   corrupt: boolean;
-  /** Văn bản gốc trên đĩa (rỗng nếu không đọc được). */
+
   text: string;
-  /** File cấu hình có chú thích (dạng // hoặc khối) hay không. */
+
   hasComments: boolean;
 }
 
-/**
- * Đọc JSON/JSONC an toàn, GIỮ NGUYÊN văn bản gốc để ghi vá về sau.
- * Tolerates chú thích và dấu phẩy thừa (JSONC), đúng như file config thật.
- */
 export async function readJsonFileDetailed<T = any>(
   filePath: string
 ): Promise<JsonFileRead<T>> {
@@ -111,29 +96,21 @@ export async function readJsonFileDetailed<T = any>(
   };
 }
 
-/**
- * Safely read JSON file (tolerates trailing commas / comments)
- */
 export async function readJsonFile<T = any>(filePath: string): Promise<T | null> {
   const { data } = await readJsonFileDetailed<T>(filePath);
   return data;
 }
 
-/** Lỗi ném ra khi file cấu hình tồn tại nhưng hỏng định dạng. */
 export class CorruptConfigError extends Error {
   constructor(public readonly filePath: string) {
     super(
-      `File cấu hình hỏng định dạng: ${filePath}\n` +
-        `Đã DỪNG để không ghi đè mất dữ liệu. Sửa tay hoặc sao lưu rồi xoá file này, sau đó chạy lại.`
+      `File cấu hình hỏng định dạng: ${filePath} — không ghi đè để tránh mất dữ liệu. ` +
+        `Sửa tay (hoặc sao lưu rồi xoá) file này rồi chạy lại.`
     );
     this.name = "CorruptConfigError";
   }
 }
 
-/**
- * Đọc file cấu hình JSON, ném `CorruptConfigError` nếu file tồn tại mà hỏng.
- * Dùng trước mọi thao tác GHI để không phá config của người dùng.
- */
 export async function readJsonFileForWrite<T = any>(
   filePath: string
 ): Promise<{ data: T; text: string; exists: boolean; hasComments: boolean }> {
@@ -147,9 +124,6 @@ export async function readJsonFileForWrite<T = any>(
   };
 }
 
-/**
- * Safely write JSON file
- */
 export async function writeJsonFile(
   filePath: string,
   data: any,
@@ -164,7 +138,6 @@ export async function writeJsonFile(
   }
 }
 
-/** Đường dẫn JSON có tồn tại trong object không (dùng để bỏ qua xoá vô nghĩa). */
 function hasJsonPath(obj: unknown, path: (string | number)[]): boolean {
   let cur: any = obj;
   for (const seg of path) {
@@ -175,14 +148,6 @@ function hasJsonPath(obj: unknown, path: (string | number)[]): boolean {
   return true;
 }
 
-/**
- * Vá file JSON/JSONC tại chỗ, GIỮ NGUYÊN chú thích + định dạng + thứ tự key.
- *
- * Chỉ những đường dẫn trong `set` / `remove` bị đụng tới. Nếu file chưa tồn
- * tại thì tạo mới từ `{}`.
- *
- * Trả về false nếu file tồn tại nhưng hỏng (không ghi gì cả).
- */
 export async function patchJsoncFile(
   filePath: string,
   patch: {
@@ -199,14 +164,12 @@ export async function patchJsoncFile(
   const eol = read.text ? detectEol(read.text) : "\n";
   const parsed = read.data;
 
-  // jsonc-parser ném lỗi khi xoá key không tồn tại (nhất là trong `{}`).
-  // Chỉ xoá khi đường dẫn THỰC SỰ có trong dữ liệu đã parse.
   for (const p of patch.remove ?? []) {
     if (!hasJsonPath(parsed, p)) continue;
     try {
       text = deleteJsoncKey(text, p);
     } catch {
-      /* bỏ qua — không phá phần còn lại */
+      
     }
   }
   for (const s of patch.set ?? []) {
@@ -214,11 +177,11 @@ export async function patchJsoncFile(
   }
 
   if (!read.text.includes("\n") && !read.hasComments) {
-    // File một dòng, không chú thích → định dạng lại cho đẹp.
+
     try {
       text = JSON.stringify(JSON.parse(text), null, spaces);
     } catch {
-      /* giữ nguyên nếu lạ */
+      
     }
   } else {
     text = text.replace(/\r?\n/g, eol);
@@ -232,9 +195,6 @@ export async function patchJsoncFile(
   return true;
 }
 
-/**
- * Safely read TOML file using confbox
- */
 export async function readTomlFile<T = any>(filePath: string): Promise<T | null> {
   try {
     const raw = await fs.readFile(filePath, "utf-8");
@@ -244,7 +204,6 @@ export async function readTomlFile<T = any>(filePath: string): Promise<T | null>
   }
 }
 
-/** Kết quả đọc TOML, phân biệt "không có" và "hỏng". */
 export async function readTomlFileDetailed<T = any>(
   filePath: string
 ): Promise<{ data: T | null; exists: boolean; corrupt: boolean; text: string }> {
@@ -262,9 +221,6 @@ export async function readTomlFileDetailed<T = any>(
   }
 }
 
-/**
- * Safely write TOML file using confbox
- */
 export async function writeTomlFile(
   filePath: string,
   data: any,

@@ -66,10 +66,9 @@ function sha256File(filePath: string): string {
   return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
 }
 
-/** Flat `./chunk.js` imports (pre-partition graph). */
 function extractFlatImports(src: string): string[] {
   const imports = new Set<string>();
-  // Bun minify emits: from"./x.js" | import"./x.js" | import("./x.js")
+
   for (const re of [
     /from"\.\/([^"/]+\.js)"/g,
     /import"\.\/([^"/]+\.js)"/g,
@@ -81,7 +80,6 @@ function extractFlatImports(src: string): string[] {
   return [...imports];
 }
 
-/** Any relative `./` or `../` JS import (post-partition verify). */
 function extractRelativeImports(src: string): string[] {
   const imports = new Set<string>();
   for (const re of [
@@ -110,11 +108,6 @@ function reachableFrom(entry: string, dir: string, files: Set<string>): Set<stri
   return seen;
 }
 
-/**
- * Rewrite relative chunk imports → `to` (full specifier like `./wizard-only/X` or `../X`).
- * Bun minify emits three shapes: from"./X" | import"./X" | import("./X")
- * (3.45.2 missed side-effect `import"./X"` → ERR_MODULE_NOT_FOUND on Windows/npm).
- */
 function rewriteImports(filePath: string, rewrites: Map<string, string>) {
   let src = fs.readFileSync(filePath, "utf8");
   for (const [from, to] of rewrites) {
@@ -138,7 +131,6 @@ function listAllRuntimeJsAbs(): string[] {
   return out;
 }
 
-/** Fail build if any relative import no longer resolves on disk. */
 function assertRuntimeImportsResolve() {
   let missing = 0;
   for (const abs of listAllRuntimeJsAbs()) {
@@ -160,13 +152,6 @@ function assertRuntimeImportsResolve() {
   }
 }
 
-/**
- * Chunks chỉ wizard entry cần → dist/runtime/wizard-only/
- *
- * Import rewrite phải theo vị trí file sau khi move:
- * - runtime/*.js còn lại: `./moved.js` → `./wizard-only/moved.js`
- * - wizard-only/*.js: `./shared.js` → `../shared.js` (không prefix wizard-only/)
- */
 function partitionWizardOnlyChunks() {
   const topFiles = fs.readdirSync(runtimeDir).filter((f) => f.endsWith(".js"));
   const fileSet = new Set(topFiles);
@@ -187,7 +172,6 @@ function partitionWizardOnlyChunks() {
     wizardOnlyKb += fs.statSync(destPath).size / 1024;
   }
 
-  // Parent (runtime/): point at moved chunks under wizard-only/
   const parentRewrites = new Map<string, string>();
   for (const f of wizardOnly) {
     parentRewrites.set(f, `./wizard-only/${f}`);
@@ -196,8 +180,6 @@ function partitionWizardOnlyChunks() {
     if (f.endsWith(".js")) rewriteImports(path.join(runtimeDir, f), parentRewrites);
   }
 
-  // Child (wizard-only/): shared chunks stay in parent → ../shared.js
-  // Same-folder moved imports remain ./moved.js (no rewrite).
   const sharedTop = topFiles.filter((f) => !movedSet.has(f));
   const childRewrites = new Map<string, string>();
   for (const f of sharedTop) {

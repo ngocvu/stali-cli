@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Mẫu CI gate — fail khi app AI chưa trỏ Stali (cần stali-cli trong PATH).
-# Dùng: bash scripts/examples/shell/doctor-strict-ci.sh
-# Hoặc copy vào pipeline: doctor --strict --tools-only --json | jq -e '.meta.schemaVersion == 2'
+
 set -euo pipefail
 
 if ! command -v stali >/dev/null 2>&1; then

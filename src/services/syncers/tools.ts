@@ -1,4 +1,4 @@
-// Re-export individual tool syncers for backward compatibility
+
 export * from "./common";
 export * from "./openclaw";
 export * from "./deepseek";
@@ -11,3 +11,9 @@ export * from "./roo";
 export * from "./grok";
 export * from "./cowork";
 export * from "./jcode";
+export * from "./gemini";
+export * from "./aider";
+export * from "./crush";
+export * from "./goose";
+export * from "./continue";
+export * from "./zed";

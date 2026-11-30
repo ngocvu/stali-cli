@@ -1,6 +1,30 @@
-import { spawnSync } from "child_process";
+import { execFile, spawnSync } from "child_process";
 
-/** Load process command lines for discovery (one syscall batch per scan). */
+type PsResult = { status: number | null; stdout: string };
+
+function execAsync(cmd: string, args: string[], timeout: number): Promise<PsResult> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { encoding: "utf8", timeout, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) => {
+      resolve({ status: err ? 1 : 0, stdout: stdout || "" });
+    });
+  });
+}
+
+function toLines(out: string): string[] {
+  return out
+    .split(/\r?\n/)
+    .map((l) => l.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export async function loadProcessLinesAsync(): Promise<string[]> {
+  if (process.platform === "win32") return loadWindowsProcessLines();
+  const r = await execAsync("ps", ["-ax", "-o", "args="], 8000);
+  if (r.status === 0) return toLines(r.stdout);
+  const fallback = await execAsync("ps", ["-A", "-o", "comm="], 5000);
+  return fallback.status === 0 ? toLines(fallback.stdout) : [];
+}
+
 export function loadProcessLines(): string[] {
   if (process.platform === "win32") {
     return loadWindowsProcessLines();

@@ -16,10 +16,6 @@ const DEFAULT_URLS: StaliResolvedUrls = {
   modelsEndpoint: STALI_MODELS_ENDPOINT,
 };
 
-/**
- * Derive OpenAI-compatible (/v1) and Anthropic base URLs from ~/.stali/config.json baseUrl.
- * Accepts either https://host or https://host/v1.
- */
 export function resolveStaliUrls(baseUrl?: string): StaliResolvedUrls {
   const trimmed = baseUrl?.trim();
   if (!trimmed) {
@@ -43,14 +39,22 @@ export function resolveStaliUrls(baseUrl?: string): StaliResolvedUrls {
   };
 }
 
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export function isStaliLikeUrl(url?: string, urls?: StaliResolvedUrls): boolean {
   if (!url) return false;
+  const host = hostOf(url);
+  if (!host) return false;
   const resolved = urls ?? DEFAULT_URLS;
   return (
-    url.includes("api.stali.vn") ||
-    url.includes("stali") ||
-    url === resolved.openAiBaseUrl ||
-    url === resolved.anthropicBaseUrl ||
-    url.startsWith(resolved.anthropicBaseUrl)
+    host === "api.stali.vn" ||
+    host === hostOf(resolved.openAiBaseUrl) ||
+    host === hostOf(resolved.anthropicBaseUrl)
   );
 }

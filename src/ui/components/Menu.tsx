@@ -127,8 +127,3 @@ export function Menu<T extends string>({
     </Box>
   );
 }
-
-/** Convenience wrapper when there is a single flat list. */
-export function itemsToGroups<T extends string>(items: MenuItem<T>[]): MenuGroup<T>[] {
-  return [{ items }];
-}

@@ -2,9 +2,10 @@ import { validateApiKeyAndFetchModels, type ValidateResult } from "./api";
 import { runHealthCheck } from "./health-check";
 import { loadStaliConfig, saveStaliConfig } from "./config";
 import { resolveIncludePluginsFromHome } from "../utils/include-plugins";
-import { discoverInstalledTools, type ToolDiscoveryEntry } from "./tool-discovery";
+import { buildDiscoveryScanContext, discoverInstalledTools, type ToolDiscoveryEntry } from "./tool-discovery";
 import { summarizeGatewayPending } from "./gateway-summary";
 import { verifyConfiguration } from "./verify-cli";
+import { validateTokenFormat } from "../utils/token";
 
 export interface InitOptions {
   apiKey: string;
@@ -15,10 +16,15 @@ export interface InitOptions {
   skipCompletion?: boolean;
   skipCliCheck?: boolean;
   upgradeCli?: boolean;
-  /** Chỉ configure app đã phát hiện trên máy (mặc định). false = --all-apps */
+
   installedOnly?: boolean;
-  /** Không in banner gateway (CI/script) */
+
   yes?: boolean;
+  dryRun?: boolean;
+  silent?: boolean;
+  force?: boolean;
+  only?: string[];
+  skip?: string[];
 }
 
 export interface InitResult {
@@ -34,13 +40,12 @@ export interface InitResult {
   };
 }
 
-/** Pure helper — dùng trong test và runInit */
 export function evaluateInitSuccess(
   steps: InitResult["steps"],
   opts: { skipConfigure?: boolean }
 ): boolean {
   const login = steps.find((s) => s.name === "auth login");
-  const gateway = steps.find((s) => s.name === "gateway auto" || s.name === "configure-all");
+  const gateway = steps.find((s) => s.name === "gateway auto");
   const check = steps.find((s) => s.name === "check");
   const gatewayOk = opts.skipConfigure ? true : (gateway?.ok ?? false);
   return Boolean(login?.ok && gatewayOk && check?.ok);
@@ -61,9 +66,10 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
   const baseUrl = opts.baseUrl ?? config?.baseUrl;
   const trimmedKey = opts.apiKey.trim();
 
+  const ctxPromise = buildDiscoveryScanContext();
   const discoveryPromise: Promise<ToolDiscoveryEntry[] | null> = opts.skipConfigure
     ? Promise.resolve(null)
-    : discoverInstalledTools();
+    : ctxPromise.then((ctx) => discoverInstalledTools({ ctx }));
 
   const login = await (async () => {
     if (!trimmedKey) {
@@ -75,7 +81,14 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
       };
     }
     const [validation, preDiscovery] = await Promise.all([
-      validateApiKeyAndFetchModels(trimmedKey, { baseUrl }),
+      opts.dryRun
+        ? Promise.resolve<ValidateResult>({
+            valid: !validateTokenFormat(trimmedKey),
+            error: validateTokenFormat(trimmedKey) ?? undefined,
+            models: [],
+            defaultModel: "",
+          })
+        : validateApiKeyAndFetchModels(trimmedKey, { baseUrl }),
       discoveryPromise,
     ]);
     if (!validation.valid) {
@@ -86,14 +99,16 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
         validation: null,
       };
     }
-    await saveStaliConfig({
-      apiKey: trimmedKey,
-      currentModel: validation.defaultModel,
-      ...(baseUrl ? { baseUrl } : {}),
-    });
+    if (!opts.dryRun) {
+      await saveStaliConfig({
+        apiKey: trimmedKey,
+        currentModel: validation.defaultModel,
+        ...(baseUrl ? { baseUrl } : {}),
+      });
+    }
     return {
       success: true as const,
-      message: "Đã lưu API key vào ~/.stali/config.json",
+      message: opts.dryRun ? "Dry-run: key hợp lệ về định dạng, chưa lưu" : "Đã lưu API key vào ~/.stali/config.json",
       preDiscovery,
       validation,
     };
@@ -141,6 +156,9 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
     }
   }
 
+  const ctx = await ctxPromise;
+  let postInstallDiscovery: ToolDiscoveryEntry[] | undefined;
+
   if (!opts.skipConfigure) {
     const includePlugins = await resolveIncludePluginsFromHome({
       includePlugins: opts.includePlugins,
@@ -155,9 +173,16 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
       continueOnError: true,
       includePlugins,
       yes: opts.yes,
+      dryRun: opts.dryRun,
+      silent: opts.silent,
+      force: opts.force,
+      only: opts.only,
+      skip: opts.skip,
       discovery: preDiscovery ?? undefined,
-      prefetchedValidation: keyValidation ?? undefined,
+      prefetchedValidation: opts.dryRun ? undefined : (keyValidation ?? undefined),
+      ctx,
     });
+    postInstallDiscovery = batch.after;
     const gw = batch.install ?? { items: [], allOk: true, targets: [] as string[] };
     const okCount = gw.items.filter((i) => i.success).length;
     const label = includePlugins ? "apps+plugins" : "apps";
@@ -173,12 +198,12 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
     steps.push({ name: "gateway auto", ok: true, detail: "skipped" });
   }
 
-  const health = await runHealthCheck({ authLocalOnly: true, toolsOnly: true });
-  steps.push({
-    name: "check",
-    ok: health.authOk,
-    detail: formatHealthDetail(health),
-  });
+  if (opts.dryRun) {
+    steps.push({ name: "check", ok: true, detail: "bỏ qua khi dry-run" });
+  } else {
+    const health = await runHealthCheck({ authLocalOnly: true, toolsOnly: true, ctx });
+    steps.push({ name: "check", ok: health.authOk, detail: formatHealthDetail(health) });
+  }
 
   if (!opts.skipCompletion) {
     try {
@@ -199,12 +224,15 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
     }
   }
 
-  const discovery = await discoverInstalledTools();
-  // Bước xác minh CUỐI: gọi API thật để chắc chắn key sống + model còn tồn tại.
-  // Không có bước này thì setup có thể báo "xong" trong khi key đã hết hiệu lực.
-  if (!opts.skipConfigure) {
+  const discovery = postInstallDiscovery ?? preDiscovery ?? (await discoverInstalledTools({ ctx }));
+
+  if (!opts.skipConfigure && !opts.dryRun) {
     try {
-      const v = await verifyConfiguration({ apiKey: opts.apiKey, baseUrl: opts.baseUrl });
+      const v = await verifyConfiguration({
+        apiKey: opts.apiKey,
+        baseUrl: opts.baseUrl,
+        prefetchedModels: keyValidation?.models,
+      });
       if (v.keyValid) {
         const bad = v.toolModels.filter((t) => !t.ok);
         steps.push({
@@ -237,19 +265,11 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
   };
 }
 
-/** Luồng setup nhanh cho user: auth + gateway auto (-y) + check, bỏ completion/version check. */
 export async function runUserSetup(opts: InitOptions): Promise<InitResult> {
   return runInit({
     ...opts,
-    yes: opts.yes ?? true,
+    yes: opts.yes,
     skipCompletion: opts.skipCompletion ?? true,
     skipCliCheck: opts.skipCliCheck ?? true,
-  });
-}
-
-export function formatInitSteps(steps: InitResult["steps"]): string[] {
-  return steps.map((step) => {
-    const icon = step.ok ? "✓" : "✗";
-    return `${icon} ${step.name}${step.detail ? ` — ${step.detail}` : ""}`;
   });
 }

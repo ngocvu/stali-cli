@@ -2,7 +2,7 @@ export type UpdateChannel = "stable" | "beta";
 
 export interface UpdateChannelConfig {
   channel: UpdateChannel;
-  /** git ref: branch, tag, or release tag */
+
   branch: string;
   versionUrl: string;
   label: string;
@@ -35,7 +35,6 @@ function rawPkgUrlForTag(tag: string): string {
   return `${REPO_RAW}/${t}/package.json`;
 }
 
-/** Resolve channel + optional GitHub Release tag for stable/beta. */
 export async function resolveUpdateChannelResolved(
   input?: string
 ): Promise<UpdateChannelConfig> {

@@ -1,4 +1,4 @@
-/** Visual tokens for the Ink TUI — pastel, compact, Windows-safe fallbacks. */
+
 
 export const BRAND = "#EE202E";
 

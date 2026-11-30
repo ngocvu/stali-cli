@@ -1,14 +1,18 @@
 import path from "path";
 import os from "os";
 import { SyncerResult } from "../../types";
-import { patchVsCodeAgentJsonTool, restoreToolConfig } from "./common";
+import { restoreToolConfig } from "./common";
 import { resolveToolConfigPath } from "./paths";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
+import { patchOpenCodeFormatConfig } from "./opencode";
 
-export const KILO_CONFIG_PATH = path.join(os.homedir(), ".kilo", "config.json");
+export const KILO_CONFIG_PATH = path.join(
+  process.env.XDG_CONFIG_HOME?.trim() || path.join(os.homedir(), ".config"),
+  "kilo",
+  "kilo.json"
+);
 
-/** Kilo Code là extension VS Code — ưu tiên thư mục globalStorage nếu có. */
 async function kiloPath(): Promise<string> {
   const info = await resolveToolConfigPath("kilo");
   return info?.chosen ?? KILO_CONFIG_PATH;
@@ -19,13 +23,12 @@ export async function patchKiloSettings(
   model = "claude-fable-5",
   syncOptions?: SyncOptions
 ): Promise<SyncerResult> {
-  return patchVsCodeAgentJsonTool(
+  return patchOpenCodeFormatConfig(
     "kilo",
     "Kilo Code",
     await kiloPath(),
     apiKey,
-    model,
-    undefined,
+    model || "claude-fable-5",
     resolveSyncUrls(syncOptions)
   );
 }

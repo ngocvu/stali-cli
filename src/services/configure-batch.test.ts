@@ -1,19 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { resolveBatchToolIds, runConfigureBatch } from "../services/configure-batch";
 import { renderCompletion } from "../commands/completion";
-import { SUPPORTED_TOOLS } from "../constants/tools";
+import { MANUAL_TOOL_IDS, SUPPORTED_TOOLS } from "../constants/tools";
 
 describe("resolveBatchToolIds", () => {
   test("mặc định bỏ claude/codex khi skipAdvanced", () => {
     const ids = resolveBatchToolIds(undefined, true);
     expect(ids).not.toContain("claude");
     expect(ids).not.toContain("codex");
-    expect(ids.length).toBe(SUPPORTED_TOOLS.length - 2);
+    expect(ids.length).toBe(SUPPORTED_TOOLS.length - 2 - MANUAL_TOOL_IDS.size);
+    expect(ids).not.toContain("cowork");
   });
 
   test("gồm tất cả khi skipAdvanced=false", () => {
     const ids = resolveBatchToolIds(undefined, false);
-    expect(ids.length).toBe(SUPPORTED_TOOLS.length);
+    expect(ids.length).toBe(SUPPORTED_TOOLS.length - MANUAL_TOOL_IDS.size);
   });
 
   test("resolve alias deepseek → deepseek-tui", () => {

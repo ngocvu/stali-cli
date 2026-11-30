@@ -38,6 +38,9 @@ export const SetupDone: React.FC<SetupDoneProps> = ({
     "grok-build": "grok",
     cowork: "cowork",
     jcode: "jcode",
+    goose: "goose",
+    continue: "cn",
+    zed: "zed",
   };
 
   const commands = [...new Set(ok.map((t) => commandMap[t.toolId] || t.toolId))];

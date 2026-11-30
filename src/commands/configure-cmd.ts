@@ -1,8 +1,5 @@
 import chalk from "chalk";
-import { validateApiKeyAndFetchModels } from "../services/api";
-import { loadStaliConfig } from "../services/config";
-import { syncTool, resetTool } from "../services/syncers";
-import { buildToolConfigPreview } from "../services/syncers/preview";
+import { resetTool } from "../services/syncers";
 import { SUPPORTED_TOOLS } from "../constants/tools";
 import { getToolById, resolveToolId } from "../utils/tool-utils";
 import { resolveHomePath } from "../utils/file";
@@ -15,51 +12,13 @@ export async function runConfigure(
   dryRun?: boolean
 ) {
   const toolId = resolveToolId(toolInput);
-  const tool = getToolById(toolId);
-  if (!tool) {
+  if (!getToolById(toolId)) {
     console.error(chalk.red(`❌ Tool không hợp lệ: ${toolId}`));
     console.log(chalk.gray(`Các tool hỗ trợ: ${SUPPORTED_TOOLS.map((t) => t.id).join(", ")}`));
     process.exit(1);
   }
-
-  const cfg = await loadStaliConfig();
-  const baseUrl = cfg?.baseUrl;
-
-  const validation = dryRun
-    ? { valid: true, defaultModel: tool.defaultModel }
-    : await validateApiKeyAndFetchModels(apiKey, { baseUrl });
-  if (!validation.valid) {
-    console.error(chalk.red(`❌ ${(validation as { error?: string }).error || "Token không hợp lệ"}`));
-    process.exit(1);
-  }
-
-  const resolvedModel =
-    model ||
-    (validation as { defaultModel?: string }).defaultModel ||
-    tool.defaultModel;
-
-  if (dryRun) {
-    const preview = buildToolConfigPreview(toolId, apiKey, resolvedModel, baseUrl);
-    console.log(chalk.bold.cyan(`\n🔍 Dry-run: ${tool.name} → ${tool.configFile}\n`));
-    console.log(JSON.stringify(preview, null, 2));
-    console.log(chalk.gray("\n(Không ghi file — bỏ --dry-run để áp dụng)\n"));
-    process.exit(0);
-  }
-
-  const result = await syncTool(toolId, apiKey, resolvedModel, { baseUrl });
-  if (result.success) {
-    console.log(chalk.green(`\n✅ ${result.message}`));
-    console.log(chalk.gray(`   File: ${result.configPath}`));
-    if (result.backupPath) {
-      console.log(chalk.gray(`   Backup: ${result.backupPath}`));
-    }
-    console.log(chalk.cyan(`   Model: ${resolvedModel}\n`));
-    process.exit(0);
-  }
-
-  console.error(chalk.red(`\n❌ ${result.message}`));
-  if (result.error) console.error(chalk.red(`   ${result.error}`));
-  process.exit(1);
+  const { runGatewayCommand } = await import("./gateway-cmd");
+  await runGatewayCommand("install", { only: [toolId], force: true, model, dryRun }, apiKey);
 }
 
 export async function runRestore(toolInput: string, backupPath?: string) {

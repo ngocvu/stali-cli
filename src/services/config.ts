@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import { StaliConfigFile, StaliConfigFileSchema } from "../types";
 import { readJsonFile, writeJsonFile } from "../utils/file";
+import { createTimestampBackup } from "../utils/backup";
 import { STALI_OPENAI_BASE_URL } from "../constants/api";
 import {
   getStaliConfigPath,
@@ -10,14 +11,10 @@ import {
 export { getStaliHome, getStaliConfigPath } from "../constants/paths";
 export { getStaliCliInstallDir, getStaliBinDir } from "../constants/paths";
 
-/** @deprecated use getStaliHome() */
 export function getStaliConfigDir(): string {
   return getStaliHome();
 }
 
-/**
- * Read Stali config file (~/.stali/config.json)
- */
 export async function loadStaliConfig(): Promise<StaliConfigFile | null> {
   const configPath = getStaliConfigPath();
   const data = await readJsonFile(configPath);
@@ -30,13 +27,12 @@ export async function loadStaliConfig(): Promise<StaliConfigFile | null> {
   return null;
 }
 
-/**
- * Save or update Stali config file (~/.stali/config.json)
- */
 export async function saveStaliConfig(
   updates: Partial<StaliConfigFile>
 ): Promise<StaliConfigFile> {
-  const current = (await loadStaliConfig()) || {
+  const existing = await loadStaliConfig();
+  if (!existing) await createTimestampBackup(getStaliConfigPath());
+  const current = existing || {
     apiKey: "",
     baseUrl: STALI_OPENAI_BASE_URL,
     configuredApps: {},
@@ -56,9 +52,6 @@ export async function saveStaliConfig(
   return updated;
 }
 
-/**
- * Load config with explicit corrupt-file signal
- */
 export async function loadStaliConfigOrCorrupt(): Promise<{
   config: StaliConfigFile | null;
   corrupt: boolean;
@@ -81,9 +74,6 @@ export async function loadStaliConfigOrCorrupt(): Promise<{
   return { config: null, corrupt: true };
 }
 
-/**
- * Reset / clear Stali config file
- */
 export async function resetStaliConfig(): Promise<boolean> {
   try {
     await fs.unlink(getStaliConfigPath());
@@ -93,9 +83,6 @@ export async function resetStaliConfig(): Promise<boolean> {
   }
 }
 
-/**
- * Set or reset API base URL in ~/.stali/config.json
- */
 export async function setStaliBaseUrl(baseUrl: string | null): Promise<StaliConfigFile> {
   if (baseUrl === null || baseUrl.trim() === "") {
     return saveStaliConfig({ baseUrl: STALI_OPENAI_BASE_URL });

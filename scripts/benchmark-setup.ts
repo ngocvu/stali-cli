@@ -1,8 +1,5 @@
 #!/usr/bin/env bun
-/**
- * Benchmark setup path (offline-safe: --skip-configure).
- * Usage: bun scripts/benchmark-setup.ts
- */
+
 import { spawnSync } from "child_process";
 import path from "path";
 import { fileURLToPath } from "url";

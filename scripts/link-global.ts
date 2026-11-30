@@ -1,8 +1,5 @@
 #!/usr/bin/env bun
-/**
- * Build local checkout rồi gắn vào lệnh `stali` trên PATH (npm global).
- * Windows cmd: gõ `stali` là mở TUI bản đang sửa.
- */
+
 import { spawnSync } from "child_process";
 import { existsSync } from "fs";
 import path from "path";

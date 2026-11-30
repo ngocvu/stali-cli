@@ -10,47 +10,16 @@ import { isStaliLikeUrl } from "../../utils/stali-urls";
 import type { SyncOptions } from "./sync-options";
 import { resolveSyncUrls } from "./sync-options";
 
-/** Đường dẫn cũ (SAI) — OpenClaw đọc `openclaw.json`, không đọc `config.json`. */
-export const OPENCLAW_CONFIG_PATH = path.join(os.homedir(), ".openclaw", "config.json");
+export const OPENCLAW_CONFIG_PATH =
+  process.env.OPENCLAW_CONFIG_PATH?.trim() || path.join(os.homedir(), ".openclaw", "openclaw.json");
 
-/** Provider id dùng trong `models.providers.<id>`. */
 export const OPENCLAW_PROVIDER_ID = STALI_PROVIDER_ID;
 
-/** Chọn `~/.openclaw/openclaw.json` (đã kiểm chứng). */
 async function openclawPath(): Promise<string> {
   const info = await resolveToolConfigPath("openclaw");
-  return info?.chosen ?? path.join(os.homedir(), ".openclaw", "openclaw.json");
+  return info?.chosen ?? OPENCLAW_CONFIG_PATH;
 }
 
-/**
- * Cấu hình OpenClaw.
- *
- * Schema đã đối chiếu docs + bundle `openclaw@2026.10.4`:
- *
- * ```json5
- * {
- *   "models": {
- *     "providers": {
- *       "stali": {
- *         "baseUrl": "https://api.stali.vn/v1",
- *         "apiKey": "sk-stali-...",
- *         "api": "openai-completions",
- *         "models": [{ "id": "<model>", "name": "<model>" }]
- *       }
- *     }
- *   },
- *   "agents": { "defaults": { "model": { "primary": "stali/<model>" } } }
- * }
- * ```
- *
- * Bằng chứng: docs khẳng định file là `~/.openclaw/openclaw.json` (JSON5) và
- * custom provider khai ở `models.providers.<id>` với `baseUrl`/`apiKey`/`api`;
- * bundle có các adapter `anthropic-messages`, `openai-completions`,
- * `openai-responses`. Model mặc định ở `agents.defaults.model.primary`.
- *
- * Bản cũ ghi `env.ANTHROPIC_BASE_URL` vào `~/.openclaw/config.json` — OpenClaw
- * KHÔNG đọc file đó, nên cấu hình Stali bị bỏ qua hoàn toàn.
- */
 export async function patchOpenClawSettings(
   apiKey: string,
   model = "claude-fable-5",

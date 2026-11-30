@@ -1,5 +1,9 @@
 import { isStaliLikeUrl } from "../../utils/stali-urls";
 import { readJsonFile, readTomlFile } from "../../utils/file";
+import fs from "fs/promises";
+import { readAiderKeys } from "./aider";
+import { readContinueYaml, isStaliModelEntry } from "./continue";
+import { ZED_API_KEY_ENV } from "./zed";
 import { STALI_PROVIDER_ID } from "../../constants/tool-providers";
 import type { DoctorStatusContext } from "./status-context";
 
@@ -39,13 +43,43 @@ export async function detectOpenAiProviderJsonStatus(
   const data = await readJsonFile(configPath);
   const stali = data?.provider?.stali;
   const endpoint = stali?.options?.baseURL;
-  const configured =
-    data?.defaultProvider === "stali" || matchStali(endpoint, ctx);
+  const model = typeof data?.model === "string" ? data.model : undefined;
+  const selected = model?.startsWith("stali/") ?? false;
   return {
-    configured,
+    configured: Boolean(stali) && (matchStali(endpoint, ctx) || selected),
     endpoint,
-    model: data?.model,
+    model: selected ? model!.slice("stali/".length) : model,
     apiKeyPresent: Boolean(stali?.options?.apiKey),
+  };
+}
+
+export async function detectClineProvidersStatus(
+  configPath: string,
+  ctx?: DoctorStatusContext
+): Promise<ToolSyncStatus> {
+  const data = await readJsonFile(configPath);
+  const settings = data?.providers?.anthropic?.settings;
+  const endpoint = settings?.baseUrl;
+  return {
+    configured: matchStali(endpoint, ctx),
+    endpoint,
+    model: settings?.model,
+    apiKeyPresent: Boolean(settings?.apiKey || settings?.auth?.apiKey),
+  };
+}
+
+export async function detectRooImportStatus(
+  configPath: string,
+  ctx?: DoctorStatusContext
+): Promise<ToolSyncStatus> {
+  const data = await readJsonFile(configPath);
+  const profile = data?.providerProfiles?.apiConfigs?.stali;
+  const endpoint = profile?.anthropicBaseUrl;
+  return {
+    configured: matchStali(endpoint, ctx),
+    endpoint,
+    model: profile?.apiModelId,
+    apiKeyPresent: Boolean(profile?.apiKey),
   };
 }
 
@@ -69,7 +103,8 @@ export async function detectOpenAiTomlStatus(
 ): Promise<ToolSyncStatus> {
   const data = await readTomlFile(configPath);
   if (!data) return { configured: false };
-  const endpoint = data.base_url || data.model_providers?.stali?.base_url;
+  const openai = data.providers?.openai;
+  const endpoint = openai?.base_url ?? data.base_url ?? data.model_providers?.stali?.base_url;
   const configured =
     matchStali(endpoint, ctx) ||
     data.model_provider === "stali" ||
@@ -77,8 +112,8 @@ export async function detectOpenAiTomlStatus(
   return {
     configured,
     endpoint,
-    model: data.model,
-    apiKeyPresent: Boolean(data.api_key),
+    model: data.default_text_model ?? data.model,
+    apiKeyPresent: Boolean(openai?.api_key ?? data.api_key),
   };
 }
 
@@ -103,10 +138,6 @@ export async function detectCodexTomlStatus(
   };
 }
 
-/**
- * Droid: BYOK custom model nằm trong `customModels[]` của
- * `~/.factory/settings.json` (khoá camelCase — đã đối chiếu docs + binary).
- */
 export async function detectDroidJsonStatus(
   configPath: string,
   ctx?: DoctorStatusContext
@@ -122,10 +153,6 @@ export async function detectDroidJsonStatus(
   };
 }
 
-/**
- * OpenClaw: provider khai ở `models.providers.<id>`, model mặc định ở
- * `agents.defaults.model.primary` — đã đối chiếu docs + bundle.
- */
 export async function detectOpenClawStatus(
   configPath: string,
   ctx?: DoctorStatusContext
@@ -145,10 +172,6 @@ export async function detectOpenClawStatus(
   };
 }
 
-/**
- * Grok CLI: `[model_providers.<id>]` + `[models].default` trong
- * `~/.grok/config.toml` — đã đối chiếu binary @xai-official/grok.
- */
 export async function detectGrokTomlStatus(
   configPath: string,
   ctx?: DoctorStatusContext
@@ -163,10 +186,6 @@ export async function detectGrokTomlStatus(
   };
 }
 
-/**
- * jcode: `[providers.<id>]` + `[provider]` trong `~/.jcode/config.toml`
- * — đã đối chiếu binary @1jehuang/jcode.
- */
 export async function detectJcodeTomlStatus(
   configPath: string,
   ctx?: DoctorStatusContext
@@ -184,32 +203,96 @@ export async function detectJcodeTomlStatus(
   };
 }
 
-/** Cowork: chưa xác minh được file cấu hình (là app desktop). */
-export async function detectCoworkJsonStatus(
-  configPath: string,
-  ctx?: DoctorStatusContext
-): Promise<ToolSyncStatus> {
-  const data = await readJsonFile(configPath);
-  const configured = matchStali(data?.openai?.baseUrl, ctx);
-  return {
-    configured,
-    endpoint: data?.openai?.baseUrl,
-    model: data?.openai?.model || data?.defaultModel,
-    apiKeyPresent: Boolean(data?.openai?.apiKey),
-  };
-}
-
 export async function detectQwenJsonStatus(
   configPath: string,
   ctx?: DoctorStatusContext
 ): Promise<ToolSyncStatus> {
   const data = await readJsonFile(configPath);
   const auth = data?.security?.auth;
-  const configured = matchStali(auth?.baseUrl, ctx);
+  const models: any[] = Array.isArray(data?.modelProviders?.openai) ? data.modelProviders.openai : [];
+  const entry =
+    models.find((m) => m?.envKey === "STALI_API_KEY") ??
+    models.find((m) => matchStali(m?.baseUrl, ctx));
+  const endpoint = entry?.baseUrl ?? auth?.baseUrl ?? data?.model?.baseUrl;
+  const envKeyName = entry?.envKey;
   return {
-    configured,
-    endpoint: auth?.baseUrl,
+    configured: Boolean(entry) || matchStali(endpoint, ctx),
+    endpoint,
     model: data?.model?.name,
-    apiKeyPresent: Boolean(auth?.apiKey),
+    apiKeyPresent: Boolean((envKeyName && data?.env?.[envKeyName]) || auth?.apiKey),
+  };
+}
+
+export async function detectAiderYamlStatus(
+  configPath: string,
+  ctx?: DoctorStatusContext
+): Promise<ToolSyncStatus> {
+  const text = await fs.readFile(configPath, "utf-8").catch(() => "");
+  const keys = readAiderKeys(text);
+  const model = keys.model?.startsWith("openai/") ? keys.model.slice("openai/".length) : keys.model;
+  return {
+    configured: matchStali(keys["openai-api-base"], ctx),
+    endpoint: keys["openai-api-base"],
+    model,
+    apiKeyPresent: Boolean(keys["openai-api-key"]),
+  };
+}
+
+export async function detectCrushJsonStatus(
+  configPath: string,
+  ctx?: DoctorStatusContext
+): Promise<ToolSyncStatus> {
+  const data = await readJsonFile(configPath);
+  const provider = data?.providers?.[STALI_PROVIDER_ID];
+  const large = data?.models?.large;
+  return {
+    configured: Boolean(provider) || matchStali(provider?.base_url, ctx),
+    endpoint: provider?.base_url,
+    model: large?.provider === STALI_PROVIDER_ID ? large.model : undefined,
+    apiKeyPresent: Boolean(provider?.api_key),
+  };
+}
+
+export async function detectGooseJsonStatus(
+  configPath: string,
+  ctx?: DoctorStatusContext
+): Promise<ToolSyncStatus> {
+  const data = await readJsonFile(configPath);
+  const endpoint = data?.base_url;
+  return {
+    configured: matchStali(endpoint, ctx),
+    endpoint,
+    model: data?.models?.[0]?.name,
+    apiKeyPresent: Boolean(data?.headers?.Authorization),
+  };
+}
+
+export async function detectContinueYamlStatus(
+  configPath: string,
+  ctx?: DoctorStatusContext
+): Promise<ToolSyncStatus> {
+  const { data } = await readContinueYaml(configPath);
+  const entry = (Array.isArray(data?.models) ? data!.models : []).find(isStaliModelEntry);
+  return {
+    configured: Boolean(entry) && matchStali(entry.apiBase, ctx),
+    endpoint: entry?.apiBase,
+    model: entry?.model,
+    apiKeyPresent: Boolean(entry?.apiKey),
+  };
+}
+
+export async function detectZedJsonStatus(
+  configPath: string,
+  ctx?: DoctorStatusContext
+): Promise<ToolSyncStatus> {
+  const data = await readJsonFile(configPath);
+  const provider = data?.language_models?.openai_compatible?.[STALI_PROVIDER_ID];
+  const endpoint = provider?.api_url;
+  const selected = data?.agent?.default_model;
+  return {
+    configured: Boolean(provider) && matchStali(endpoint, ctx),
+    endpoint,
+    model: selected?.provider === STALI_PROVIDER_ID ? selected.model : undefined,
+    apiKeyPresent: Boolean(process.env[ZED_API_KEY_ENV]?.trim()),
   };
 }
