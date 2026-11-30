@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.50.0] — 2026-11-30
+
+### Fixed — rà lại 13 app theo docs hiện hành
+- **Codex**: thêm `requires_openai_auth = true` (thiếu thì `auth.json` không được dùng), subagent ghi `agents.default_subagent_model`, tôn trọng `CODEX_HOME`.
+- **Claude Code**: tôn trọng `CLAUDE_CONFIG_DIR`; cờ onboarding ghi vào `~/.claude.json`.
+- **Qwen Code**: ghi `modelProviders.openai[]` + `env.STALI_API_KEY`, bỏ khoá deprecated; status nhận đúng cấu hình.
+- **DeepSeek TUI**: ghi TOML `~/.deepseek/config.toml` (hoặc `~/.codewhale`) thay vì JSON sai file.
+- **OpenCode / Kilo**: ghi `~/.config/opencode/opencode.json`, `~/.config/kilo/kilo.json`, `model: stali/<model>`.
+- **Cline**: ghi `~/.cline/data/settings/providers.json` (dùng chung CLI + extension).
+- **Roo Code**: file import + `roo-cline.autoImportSettingsPath` cho VS Code/Cursor/Windsurf/VSCodium.
+- **Grok Build**: thêm `[model."<id>"] model_provider = "stali"` để model thật sự đi qua Stali.
+- **Droid**: không xoá custom model trùng tên của người dùng ở endpoint khác.
+- **Cowork**: chuyển sang hướng dẫn thao tác tay, không ghi file giả.
+
+### Added
+- Tự quét: dò binary/extension/config, phân loại đã nối / chưa nối / hỏng / cần tay, nối hàng loạt không hỏi từng app, xác minh lại, chạy lại không ghi gì. Cờ `--dry-run`, `--json`, `--only`, `--skip`, `--force`.
+- 6 app mới: Aider, Crush, Goose, Continue, Zed (đặt `STALI_API_KEY`), Gemini CLI (cần thao tác tay).
+- Không tới được Stali API vẫn nối bằng model mặc định; key sai vẫn bị chặn.
+
 ## [3.49.0] — 2026-10-16
 
 ### Fixed — 4 tool ghi SAI file cấu hình (đã đối chiếu package/binary thật)
