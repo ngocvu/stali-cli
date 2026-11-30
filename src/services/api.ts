@@ -10,6 +10,7 @@ export interface ValidateResult {
   models: StaliModel[];
   defaultModel: string;
   error?: string;
+  unreachable?: boolean;
 }
 
 export interface FetchModelsResult {
@@ -115,6 +116,7 @@ export async function validateApiKeyAndFetchModels(
       error?.name === "TimeoutError" || error?.name === "AbortError";
     return {
       valid: false,
+      unreachable: true,
       models: [],
       defaultModel: "",
       error: isTimeout

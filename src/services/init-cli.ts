@@ -192,12 +192,12 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
     steps.push({ name: "gateway auto", ok: true, detail: "skipped" });
   }
 
-  const health = await runHealthCheck({ authLocalOnly: true, toolsOnly: true });
-  steps.push({
-    name: "check",
-    ok: opts.dryRun ? true : health.authOk,
-    detail: formatHealthDetail(health),
-  });
+  if (opts.dryRun) {
+    steps.push({ name: "check", ok: true, detail: "bỏ qua khi dry-run" });
+  } else {
+    const health = await runHealthCheck({ authLocalOnly: true, toolsOnly: true });
+    steps.push({ name: "check", ok: health.authOk, detail: formatHealthDetail(health) });
+  }
 
   if (!opts.skipCompletion) {
     try {

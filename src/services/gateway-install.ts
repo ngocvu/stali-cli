@@ -97,7 +97,7 @@ export function resolveGatewayTargets(
       if (state !== "absent") note("manual");
     } else if (!e.installed && !opts.all && !only.ids) {
       note("not_installed");
-    } else if (state === "connected" && !opts.force) {
+    } else if ((state === "connected" || state === "manual") && !opts.force) {
       note("already_configured");
     } else {
       targets.push(e.toolId);
@@ -374,7 +374,7 @@ export async function runGatewayAuto(opts: GatewayAutoOptions): Promise<GatewayA
         toolName: entry?.toolName ?? id,
         before,
         after: afterState,
-        ok: afterState === "connected",
+        ok: afterState === "connected" || afterState === "manual",
       };
     });
   }

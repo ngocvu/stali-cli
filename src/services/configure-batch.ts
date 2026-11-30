@@ -92,7 +92,11 @@ async function resolveBatchValidation(opts: ConfigureBatchOptions): Promise<Vali
       models: [],
     };
   }
-  return validateApiKeyAndFetchModels(opts.apiKey, { baseUrl: opts.baseUrl });
+  const online = await validateApiKeyAndFetchModels(opts.apiKey, { baseUrl: opts.baseUrl });
+  if (online.unreachable) {
+    return { valid: true, unreachable: true, models: [], defaultModel: "claude-fable-5", error: online.error };
+  }
+  return online;
 }
 
 async function configureOneTool(
@@ -194,7 +198,7 @@ export async function runConfigureBatch(
       items: [
         {
           toolId: "",
-          toolName: "",
+          toolName: "API key",
           success: false,
           message: validation.error || "Token không hợp lệ",
           error: "INVALID_KEY",

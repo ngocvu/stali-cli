@@ -4,6 +4,8 @@ import type { StaliResolvedUrls } from "../utils/stali-urls";
 import { getToolSyncStatus } from "./syncers";
 import { resolveToolConfigPath } from "./syncers/paths";
 
+const ENV_KEY_TOOL_IDS = new Set(["zed"]);
+
 export type ToolState = "connected" | "pending" | "broken" | "manual" | "absent";
 
 export const TOOL_STATE_LABELS: Record<ToolState, string> = {
@@ -56,9 +58,11 @@ export async function classifyTool(
 
   const status = await getToolSyncStatus(toolId, urls ? { urls } : undefined);
   if (status?.configured) {
-    return status.apiKeyPresent
-      ? { state: "connected" }
-      : { state: "broken", detail: "thiếu API key" };
+    if (status.apiKeyPresent) return { state: "connected" };
+    if (ENV_KEY_TOOL_IDS.has(toolId)) {
+      return { state: "manual", detail: "đã ghi cấu hình, cần đặt STALI_API_KEY" };
+    }
+    return { state: "broken", detail: "thiếu API key" };
   }
   return { state: "pending" };
 }

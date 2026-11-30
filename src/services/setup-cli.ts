@@ -82,7 +82,12 @@ export async function runSetupCommand(
   if (opts.json) {
     console.log(JSON.stringify(formatSetupJson(result), null, 2));
   } else {
-    printSetupResult(result, { title: opts.title, done: opts.done });
+    printSetupResult(result, {
+      title: opts.title,
+      done: opts.dryRun
+        ? "Dry-run xong — chưa ghi file nào. Bỏ --dry-run để nối thật."
+        : opts.done,
+    });
   }
   return result.success ? 0 : 1;
 }
